@@ -34,6 +34,13 @@ jobs:
       - name: Regression tests and APK build
         run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
 
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: dynamic-island-apk
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 7
+
       - name: Verify framework stubs are not packaged
         run: |
           if ! command -v rg > /dev/null; then

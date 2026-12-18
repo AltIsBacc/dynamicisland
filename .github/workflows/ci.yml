@@ -33,13 +33,13 @@ jobs:
           python3 -m unittest discover -s scripts/tests
 
       - name: Regression tests and APK build
-        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+        run: ./gradlew --no-daemon testReleaseUnitTest assembleDebug assembleRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: dynamic-island-apk
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
 
       - name: Verify framework stubs are not packaged

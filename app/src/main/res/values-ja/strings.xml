@@ -560,8 +560,8 @@
     <string name="show_in_fullscreen">縦向きの全画面でも表示</string>
     <string name="show_in_fullscreen_desc">カメラなどステータスバーを隠すアプリでも進行中のアクティビティを表示します。ロック画面、常時表示ディスプレイ、表示する内容がないときは非表示になります。</string>
     <string name="show_in_landscape">横向き・ゲーム中も表示</string>
-    <string name="show_in_landscape_desc">端末を横向きにしたときや、ゲームなどの全画面アプリでもアイランドを表示し続けます。ロック画面と Always On Display では非表示のままです。横向きのレイアウトは縦向きほど作り込まれていません。</string>
-    <string name="setting_landscape_at_camera_desc">横向きでも、アイランドは縦向きと同じように画面横のカメラの位置に留まります。アイコンと短い値は正しい向きで表示され、開いたカードはカメラのすぐ横に正しい向きで表示されます。カメラが画面の穴にある端末でのみ動作します。</string>
+    <string name="show_in_landscape_desc">端末を横向きにしたときもアイランドを表示します。上部にあるときはゲームなどの全画面アプリで非表示になり、ステータスバーを表示するために下にスワイプすると再び表示されます。ロック画面と Always On Display では非表示のままです。横向きのレイアウトは縦向きほど作り込まれていません。</string>
+    <string name="setting_landscape_at_camera_desc">横向きでも、アイランドは縦向きと同じように画面横のカメラの位置に留まり、全画面アプリでも表示され続けます。アイコンと短い値は正しい向きで表示され、開いたカードはカメラのすぐ横に正しい向きで表示されます。カメラが画面の穴にある端末でのみ動作し、それ以外では上部に留まり、下にスワイプするまで全画面アプリでは非表示になります。</string>
     <string name="landscape_hidden">非表示</string>
     <string name="landscape_top">上部に表示</string>
     <string name="landscape_camera">横のカメラの位置に表示</string>

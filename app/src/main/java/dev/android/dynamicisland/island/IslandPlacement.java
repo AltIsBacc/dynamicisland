@@ -304,8 +304,11 @@ final class IslandPlacement {
         }
         boolean locked = barState == BAR_STATE_KEYGUARD || barState == BAR_STATE_SHADE_LOCKED;
         boolean landscapeShown = ModuleSettings.showInLandscape();
+        // At a side camera the island stays through full screen, like the phone's own island at that camera.
+        // At the top in landscape it hides in full-screen apps until the user swipes down for the status bar.
+        boolean atSideCamera = !portrait && window != null && window.sideways() != IslandWindow.SIDE_NONE;
         boolean fullscreen = statusBarWindowState != 0
-                && !(portrait ? ModuleSettings.showInFullscreen() : landscapeShown);
+                && !(portrait ? ModuleSettings.showInFullscreen() : (landscapeShown && atSideCamera));
         boolean suppressed = ((locked || dozing) && !(sleeping && sleepExitVisible))
                 || (fullscreen && !(sleeping && sleepExitVisible)) || (landscapeSuppressed && !landscapeShown) || revealPending;
         if (suppressed != lastSuppressed) {

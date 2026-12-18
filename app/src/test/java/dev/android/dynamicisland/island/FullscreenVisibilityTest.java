@@ -79,7 +79,7 @@ public class FullscreenVisibilityTest {
         assertFalse(view.isSuppressedNow());
     }
 
-    @Test public void landscapeOptInKeepsTheIslandInLandscapeAndInFullScreenGamesButNotOnTheLockScreen() {
+    @Test public void landscapeTopHidesInFullScreenUntilTheStatusBarShowsAndTheSideCameraStays() {
         SettingsActivity activity = Robolectric.buildActivity(SettingsActivity.class).setup().get();
         SharedPreferences prefs = ModuleSettings.openStore(activity);
         ModuleSettings.configurePreview(prefs);
@@ -103,14 +103,28 @@ public class FullscreenVisibilityTest {
         placement.updateGeometry();
         assertFalse("shown in landscape", view.isSuppressedNow());
         placement.setStatusBarWindowState(2);
-        assertFalse("shown in a landscape full-screen game", view.isSuppressedNow());
+        assertTrue("hidden at the top in a full-screen app", view.isSuppressedNow());
+        placement.setStatusBarWindowState(0);
+        assertFalse("shown again when the user swipes down and the status bar shows", view.isSuppressedNow());
         placement.setBarState(1);
         assertTrue("still hidden on the lock screen", view.isSuppressedNow());
         placement.setBarState(0);
 
+        chooseLandscape(activity, 2); // show at the side camera
+        ModuleSettings.configurePreview(prefs);
+        placement.updateGeometry();
+        placement.window().setSideways(IslandWindow.SIDE_LEFT); // the camera on the left edge
+        placement.setStatusBarWindowState(2);
+        assertFalse("shown at the side camera in a full-screen app", view.isSuppressedNow());
+        placement.window().setSideways(IslandWindow.SIDE_NONE);
+        placement.updateSuppression();
+        assertTrue("without a side camera it stays at the top and hides in full screen", view.isSuppressedNow());
+
         RuntimeEnvironment.setQualifiers("w360dp-h800dp-port-mdpi");
         placement.updateGeometry();
         assertTrue("portrait full screen still follows its own option", view.isSuppressedNow());
+        placement.setStatusBarWindowState(0);
+        assertFalse("and is shown with the status bar back", view.isSuppressedNow());
     }
 
     /** Opens the landscape choice row on the behavior page and picks {@code selection}. */

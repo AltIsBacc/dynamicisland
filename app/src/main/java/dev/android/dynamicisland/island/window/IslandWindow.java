@@ -11,6 +11,7 @@ import android.hardware.display.DisplayManager;
 import android.view.Display;
 import android.view.DisplayCutout;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.View;
 import android.view.ViewGroup;
@@ -103,6 +104,7 @@ public final class IslandWindow {
 
         root = new Root(context, listener);
         root.laidOut = this::onRootLaidOut;
+        root.fallback = view;
         root.setClipChildren(false);
         turner = new Turner(context);
         turner.setClipChildren(false);
@@ -661,10 +663,49 @@ public final class IslandWindow {
     /** Root view of the window; forwards configuration and inset changes to the {@link Listener}. */
     private static final class Root extends FrameLayout {
         private final Listener listener;
+        /** Island view for touches outside the moved frame (the pills stay at the camera while cards are open). */
+        View fallback;
+        private boolean fallbackGesture;
+        private final Matrix touchInverse = new Matrix();
 
         Root(Context context, Listener listener) {
             super(context);
             this.listener = listener;
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent ev) {
+            int action = ev.getActionMasked();
+            if (fallbackGesture) {
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) fallbackGesture = false;
+                return dispatchToFallback(ev);
+            }
+            boolean handled = super.dispatchTouchEvent(ev);
+            if (handled || action != MotionEvent.ACTION_DOWN || fallback == null) {
+                return handled;
+            }
+            // Cards open upright beside a side camera sit in a frame moved away from the edge. A touch left of it
+            // (where the pill stays at the camera) misses the frame's bounds, so it goes to the island in its own
+            // coordinates.
+            if (dispatchToFallback(ev)) {
+                fallbackGesture = true;
+                return true;
+            }
+            return false;
+        }
+
+        private boolean dispatchToFallback(MotionEvent ev) {
+            MotionEvent mapped = MotionEvent.obtain(ev);
+            try {
+                if (fallback.getParent() instanceof View) {
+                    View parent = (View) fallback.getParent();
+                    if (parent.getMatrix().invert(touchInverse)) mapped.transform(touchInverse);
+                }
+                mapped.offsetLocation(-fallback.getLeft(), -fallback.getTop());
+                return fallback.dispatchTouchEvent(mapped);
+            } finally {
+                mapped.recycle();
+            }
         }
 
         @Override

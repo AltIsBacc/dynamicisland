@@ -109,6 +109,7 @@ public class FullscreenVisibilityTest {
         placement.setBarState(1);
         assertTrue("still hidden on the lock screen", view.isSuppressedNow());
         placement.setBarState(0);
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(201));
 
         chooseLandscape(activity, 2); // show at the side camera
         ModuleSettings.configurePreview(prefs);

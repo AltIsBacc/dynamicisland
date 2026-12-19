@@ -18,6 +18,7 @@ import android.provider.Settings;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.system.charging.ChargingState;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Refl;
 import dev.android.dynamicisland.xposed.Diagnostics;

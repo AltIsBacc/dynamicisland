@@ -1,4 +1,4 @@
-package dev.android.dynamicisland.island.source.notifications;
+package dev.android.dynamicisland.island.source.notifications.ongoing;
 
 import dev.android.dynamicisland.island.source.shared.ActionWords;
 import dev.android.dynamicisland.island.source.shared.ChronometerClock;

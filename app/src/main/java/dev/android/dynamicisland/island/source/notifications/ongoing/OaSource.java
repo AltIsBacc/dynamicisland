@@ -1,4 +1,4 @@
-package dev.android.dynamicisland.island.source.notifications;
+package dev.android.dynamicisland.island.source.notifications.ongoing;
 
 import dev.android.dynamicisland.island.source.calls.CallCardBuilder;
 import dev.android.dynamicisland.island.source.calls.WhatsAppCallClock;
@@ -342,7 +342,7 @@ public final class OaSource {
     }
 
     /** True when the button title marks it as ending or cancelling something. */
-    static boolean isDestructive(CharSequence title) {
+    public static boolean isDestructive(CharSequence title) {
         return ActionWords.isDestructive(title);
     }
 

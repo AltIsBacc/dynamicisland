@@ -1,6 +1,6 @@
 package dev.android.dynamicisland.island.source.system;
 
-import dev.android.dynamicisland.island.source.notifications.OaReader;
+import dev.android.dynamicisland.island.source.notifications.ongoing.OaReader;
 
 import android.content.Context;
 import android.hardware.camera2.CameraCharacteristics;

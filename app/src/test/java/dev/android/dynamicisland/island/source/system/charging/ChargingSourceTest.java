@@ -1,4 +1,4 @@
-package dev.android.dynamicisland.island.source.system;
+package dev.android.dynamicisland.island.source.system.charging;
 
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;

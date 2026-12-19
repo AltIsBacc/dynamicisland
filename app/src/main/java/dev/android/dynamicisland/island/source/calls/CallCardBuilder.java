@@ -1,7 +1,7 @@
 package dev.android.dynamicisland.island.source.calls;
 
-import dev.android.dynamicisland.island.source.notifications.OaCardBuilder;
-import dev.android.dynamicisland.island.source.notifications.OaReader;
+import dev.android.dynamicisland.island.source.notifications.ongoing.OaCardBuilder;
+import dev.android.dynamicisland.island.source.notifications.ongoing.OaReader;
 import dev.android.dynamicisland.island.source.shared.ActionWords;
 import dev.android.dynamicisland.island.source.shared.ChronometerClock;
 import dev.android.dynamicisland.island.source.shared.IconLoader;

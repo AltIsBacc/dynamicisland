@@ -1,4 +1,4 @@
-package dev.android.dynamicisland.island.source.notifications;
+package dev.android.dynamicisland.island.source.notifications.ongoing;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;

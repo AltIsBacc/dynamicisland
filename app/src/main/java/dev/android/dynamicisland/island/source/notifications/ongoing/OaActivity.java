@@ -1,4 +1,4 @@
-package dev.android.dynamicisland.island.source.notifications;
+package dev.android.dynamicisland.island.source.notifications.ongoing;
 
 import android.app.Notification;
 import android.app.PendingIntent;

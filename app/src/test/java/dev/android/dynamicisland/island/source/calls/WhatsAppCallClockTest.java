@@ -1,5 +1,5 @@
 package dev.android.dynamicisland.island.source.calls;
-import dev.android.dynamicisland.island.source.notifications.OaReader;
+import dev.android.dynamicisland.island.source.notifications.ongoing.OaReader;
 import dev.android.dynamicisland.island.source.shared.IconLoader;
 
 import static org.junit.Assert.*;

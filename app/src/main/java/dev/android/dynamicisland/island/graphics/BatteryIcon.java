@@ -1,6 +1,6 @@
 package dev.android.dynamicisland.island.graphics;
 
-import dev.android.dynamicisland.island.source.system.ChargingState;
+import dev.android.dynamicisland.island.source.system.charging.ChargingState;
 
 import android.content.Context;
 import android.graphics.Canvas;

@@ -1,6 +1,6 @@
 package dev.android.dynamicisland.island.source.calls;
 
-import dev.android.dynamicisland.island.source.notifications.OaSource;
+import dev.android.dynamicisland.island.source.notifications.ongoing.OaSource;
 import dev.android.dynamicisland.island.source.shared.ChronometerClock;
 
 import android.app.Notification;

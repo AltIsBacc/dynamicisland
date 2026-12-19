@@ -1,5 +1,6 @@
 package dev.android.dynamicisland.island.source.notifications;
 
+import dev.android.dynamicisland.island.source.notifications.ongoing.OaSource;
 import dev.android.dynamicisland.island.source.shared.AppLook;
 
 import android.app.Notification;

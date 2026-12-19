@@ -81,6 +81,19 @@ public class SidewaysIslandTest {
         assertEquals(View.GONE, root.getVisibility());
     }
 
+    @Test public void rotationSurfaceHideTemporarilyOverridesAndPreservesItsFade() {
+        SurfaceFader fader = new SurfaceFader();
+        fader.set(0.65f, 0.9f, 4f, 5f);
+
+        fader.setHidden(true);
+        assertEquals(0f, fader.effectiveAlpha(), 0f);
+        assertFalse(fader.isNeutral());
+
+        fader.setHidden(false);
+        assertEquals(0.65f, fader.effectiveAlpha(), 0f);
+        assertFalse(fader.isNeutral());
+    }
+
     @Test public void theWindowHugsTheEdgeWithTheCamera() {
         IslandWindow window = window();
         WindowManager.LayoutParams params = ReflectionHelpers.getField(window, "params");

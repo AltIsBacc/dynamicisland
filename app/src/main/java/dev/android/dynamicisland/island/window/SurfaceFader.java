@@ -18,6 +18,7 @@ final class SurfaceFader {
     private float pivotX;
     private float pivotY;
     private boolean failed;
+    private boolean hidden;
 
     boolean hasFailed() {
         return failed;
@@ -25,7 +26,7 @@ final class SurfaceFader {
 
     /** True when the stored state is the identity (fully opaque, unscaled), so nothing needs re-applying. */
     boolean isNeutral() {
-        return alpha == 1.0f && scale == 1.0f;
+        return !hidden && alpha == 1.0f && scale == 1.0f;
     }
 
     /** Stores a new state; returns false when it equals the stored one. */
@@ -40,6 +41,14 @@ final class SurfaceFader {
         return true;
     }
 
+    void setHidden(boolean hidden) {
+        this.hidden = hidden;
+    }
+
+    float effectiveAlpha() {
+        return hidden ? 0f : alpha;
+    }
+
     /** Pushes the stored state to the surface of the window that hosts {@code root}. */
     void apply(View root) {
         if (failed) {
@@ -50,7 +59,7 @@ final class SurfaceFader {
             Object surface = viewRoot == null ? null : Refl.call(viewRoot, "getSurfaceControl", new Object[0]);
             if (surface instanceof SurfaceControl && ((SurfaceControl) surface).isValid()) {
                 SurfaceControl control = (SurfaceControl) surface;
-                transaction.setAlpha(control, alpha);
+                transaction.setAlpha(control, effectiveAlpha());
                 transaction.setScale(control, scale, scale);
                 // scaling happens about the surface origin; shift it so the pivot stays put
                 transaction.setPosition(control, pivotX * (1.0f - scale), pivotY * (1.0f - scale));

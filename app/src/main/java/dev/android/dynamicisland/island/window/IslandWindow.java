@@ -227,6 +227,8 @@ public final class IslandWindow {
     public void setRotationSurfaceHidden(boolean hidden) {
         if (rotationSurfaceHidden == hidden) return;
         rotationSurfaceHidden = hidden;
+        surfaceFader.setHidden(hidden);
+        applySurfaceFade();
         updateRootVisibility();
     }
 

@@ -25,7 +25,6 @@ import dev.android.dynamicisland.xposed.hooks.HideDuplicated;
 import dev.android.dynamicisland.xposed.hooks.ShadeMediaPlayer;
 import dev.android.dynamicisland.xposed.Diagnostics;
 import dev.android.dynamicisland.xposed.XLog;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,7 +32,8 @@ import java.util.Map;
 /**
  * Facade of the island: the single per-process entry point for the Xposed hooks and the callback
  * target of the {@link IslandView} and its window. The work lives in focused collaborators:
- * {@link IslandSources} (gathering), {@link ItemLedger} (ordering, deferral, minimizing, cycling),
+ * {@link NotificationSnapshot} (stable notification callback views), {@link IslandSources} (gathering),
+ * {@link ItemLedger} (ordering, deferral, minimizing, cycling),
  * {@link IslandPlacement} (window, geometry, suppression), {@link HeadsUpTakeover} (banner and
  * verification-code cards), {@link ItemLauncher} and {@link ShadeDragRelay}.
  *
@@ -295,9 +295,11 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     public boolean hidesOriginal(String notificationKey) {
         IslandView view = placement.view();
         if (view == null || view.isSuppressedNow()) return false;
-        return (ModuleSettings.hideProgressOriginals() && sources.progress.isShownOnIsland(notificationKey))
-                || (ModuleSettings.hideProgressOriginals() && sources.promoted.isShownOnIsland(notificationKey))
-                || (ModuleSettings.hideProgressOriginals() && sources.recorder.isShownOnIsland(notificationKey))
+        boolean hideNotificationCards = ModuleSettings.hideProgressOriginals()
+                && (sources.progress.isShownOnIsland(notificationKey)
+                || sources.promoted.isShownOnIsland(notificationKey)
+                || sources.recorder.isShownOnIsland(notificationKey));
+        return hideNotificationCards
                 || sources.rules.isShownOnIsland(notificationKey)
                 || (sources.torch.replacesStockNotification() && TorchSource.isStockNotification(notificationKey));
     }
@@ -317,40 +319,32 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
                                         java.util.Set<String> blocked) {
         headsUp.setImportance(importance);
         headsUp.setBlocked(blocked);
-        lastNotifications = new ArrayList<>(all);
-        List<StatusBarNotification> snapshot = lastNotifications;
+        NotificationSnapshot notifications = NotificationSnapshot.capture(all, ModuleSettings::appAllowed);
+        lastNotifications = notifications.all;
+        List<StatusBarNotification> snapshot = notifications.all;
         sources.torch.noteStockNotification(snapshot, () -> {
             IslandView torchView = placement.view();
             return torchView != null && torchView.isSuppressedNow();
         });
-        List<StatusBarNotification> allowed = new ArrayList<>(all.size());
-        for (StatusBarNotification sbn : all) {
-            if (sbn != null && ModuleSettings.appAllowed(sbn.getPackageName())) {
-                allowed.add(sbn);
-            }
-        }
         Runnable policies = () -> {
             boolean incomingChanged = sources.incoming.update(snapshot);
             callPopup.setNotifications(snapshot, this::islandTakesCall);
             if (incomingChanged) requestRefresh();
-            java.util.Set<String> live = new java.util.HashSet<>();
-            for (StatusBarNotification sbn : snapshot) if (sbn != null) live.add(sbn.getKey());
-            autoOpenCards.notifications(live);
-            headsUp.setSnapshot(snapshot);
+            autoOpenCards.notifications(notifications.liveKeys);
+            headsUp.setSnapshot(notifications);
             sources.media.updateNotificationArt(snapshot);
         };
         if (Looper.myLooper() == main.getLooper()) policies.run();
         else main.post(policies);
         sources.oa.notePosted(snapshot);
-        sources.recorder.update(all); // recording lifecycle is not an ordinary-notification app-filter rule
+        sources.recorder.update(snapshot); // recording lifecycle is not an ordinary-notification app-filter rule
         sources.promoted.update(snapshot);
-        sources.progress.update(allowed);
-        sources.rules.update(allowed);
-        List<StatusBarNotification> forCodes = new ArrayList<>(snapshot);
+        sources.progress.update(notifications.allowed);
+        sources.rules.update(notifications.allowed);
         Runnable scan = () -> {
             try {
-                headsUp.scanForCodes(forCodes);
-                headsUp.scanAll(forCodes);
+                headsUp.scanForCodes(snapshot);
+                headsUp.scanAll(snapshot);
             } catch (Throwable t) {
                 XLog.once("IslandController.showNewCodes", t);
             }
@@ -361,7 +355,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
         } else {
             main.post(scan);
         }
-        sources.calls.update(all);
+        sources.calls.update(snapshot);
     }
 
     public void setOngoingActivityController(Object controller) {

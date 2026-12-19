@@ -659,7 +659,7 @@ public final class IslandWindow {
         return cutout();
     }
 
-    int rotation() {
+    public int rotation() {
         try {
             Display display = context.getDisplay();
             return display != null ? display.getRotation() : Surface.ROTATION_0;

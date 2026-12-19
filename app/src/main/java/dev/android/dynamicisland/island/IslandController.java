@@ -70,6 +70,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     private final IncomingCallBanner incomingBanner = new IncomingCallBanner();
     private final SamsungCallPopupTakeover callPopup;
     private final ItemLauncher launcher;
+    private final IslandReplyHandler replies;
     private final ShadeDragRelay shadeDrag;
     private final ShadeWatch shadeWatch;
 
@@ -101,6 +102,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
         }, dev.android.dynamicisland.xposed.hooks.SystemUiHooks::shadeFraction);
         placement.setOnUnlocked(sources.unlock::onUnlocked);
         launcher = new ItemLauncher(ctx, haptics, placement::view);
+        replies = new IslandReplyHandler(ctx, launcher, placement::window, placement::view);
         shadeDrag = new ShadeDragRelay(ctx, placement::statusBar);
         Diagnostics.live("system ui memory",
                 new dev.android.dynamicisland.xposed.MemoryReport(dev.android.dynamicisland.island.window.IslandWindow::materialBufferStats)::line);
@@ -448,60 +450,12 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
 
     @Override
     public void onItemAction(IslandItem item, IslandItem.Action action) {
-        if (action.remoteInputs != null && action.intent != null && startReply(item, action)) {
-            return;
-        }
-        if (action.remoteInputs != null && item.contentIntent != null) {
-            launcher.open(item, null); // the reply field could not be shown: open the conversation instead
-            return;
-        }
-        launcher.runAction(action);
-    }
-
-    /** Opens the text field for answering the message of {@code item}; false when it cannot be shown. */
-    private boolean startReply(IslandItem item, IslandItem.Action action) {
-        if (!ReplyInputs.hasFreeForm(action.remoteInputs)) return false;
-        IslandWindow window = placement.window();
-        if (window == null) {
-            return false;
-        }
-        CharSequence name = item.title == null ? "" : item.title;
-        long originalExpiry = item.expiresAtUptime;
-        boolean shown = window.showReply(IslandText.get(ctx, "island_reply_to", name),
-                IslandText.get(ctx, "island_send"), new IslandWindow.ReplyListener() {
-            @Override
-            public void onSend(CharSequence text) {
-                if (launcher.sendReply(action, text)) endReply(window);
-                else window.replyFailed(IslandText.get(ctx, "island_reply_failed"));
-            }
-
-            @Override
-            public void onDismiss() {
-                endReply(window);
-            }
-        });
-        if (shown) {
-            // the timers stop while the user types: the card's own countdown and the popup's lifetime
-            item.expiresAtUptime = Long.MAX_VALUE / 2;
-            placement.view().setHeld(true);
-        } else {
-            item.expiresAtUptime = originalExpiry;
-        }
-        return shown;
-    }
-
-    private void endReply(IslandWindow window) {
-        window.hideReply();
-        placement.view().setHeld(false);
-        placement.view().collapse();
+        replies.handle(item, action);
     }
 
     @Override
     public void onPeekClosed(String key) {
-        IslandWindow window = placement.window();
-        if (window != null && window.isReplying()) {
-            window.hideReply(); // the card was closed under the reply field (a swipe): the field goes with it
-        }
+        replies.closeIfOpen();
         IslandItem showing = sources.peeks.showing();
         if (showing != null && showing.key.equals(key)) {
             sources.peeks.dismiss(showing);

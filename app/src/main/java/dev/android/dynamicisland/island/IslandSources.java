@@ -52,7 +52,7 @@ final class IslandSources {
     private final Handler main;
     private final Runnable onChange;
     private final SourceContext sourceContext;
-    private final SourceRegistry registry = new SourceRegistry();
+    private final IslandSourceRegistry registry = new IslandSourceRegistry();
     private final ForegroundApp foregroundApp;
     final ProgressSource progress;
     final PromotedSource promoted;
@@ -84,6 +84,7 @@ final class IslandSources {
         registry.register(new PrivacySource(appContext, main, onChange));
         registry.register(new IncomingCallSource(appContext));
         registry.register(new CallSource(appContext, main, onChange, callClock));
+        registry.addListener(s -> onChange.run());
 
         media.setRecordingFilter(ongoing::isVoiceRecording);
         recorder.setLifecycleSession(cast::recorderLifecycle);

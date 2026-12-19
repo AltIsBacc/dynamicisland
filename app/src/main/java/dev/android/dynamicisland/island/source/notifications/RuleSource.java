@@ -13,6 +13,7 @@ import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.graphics.Colors;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.island.rules.RuleDictionary;
 import dev.android.dynamicisland.island.rules.RuleStore;
 import dev.android.dynamicisland.island.rules.Rx;
@@ -84,7 +85,11 @@ public final class RuleSource extends IslandSource {
     private final Map<String, Long> endedAt = new HashMap<>();
 
     public RuleSource(Context ctx, Handler main, Runnable onChange) {
-        super(ctx);
+        this(new SourceContext(ctx), main, onChange);
+    }
+
+    public RuleSource(SourceContext sourceContext, Handler main, Runnable onChange) {
+        super(sourceContext);
         this.apps = new AppLook(this.ctx);
         this.main = main;
         this.onChange = onChange;

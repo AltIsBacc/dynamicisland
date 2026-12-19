@@ -13,6 +13,7 @@ import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.xposed.XLog;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import java.util.Collections;
@@ -53,12 +54,21 @@ public final class RecorderNotificationSource extends IslandSource {
     private boolean notificationIdentified;
 
     public RecorderNotificationSource(Context ctx, Runnable onChange) {
-        this(ctx, onChange, System::currentTimeMillis, SystemClock::elapsedRealtime);
+        this(new SourceContext(ctx), onChange, System::currentTimeMillis, SystemClock::elapsedRealtime);
     }
 
     RecorderNotificationSource(Context ctx, Runnable onChange, java.util.function.LongSupplier wallTime,
             java.util.function.LongSupplier elapsedTime) {
-        super(ctx);
+        this(new SourceContext(ctx), onChange, wallTime, elapsedTime);
+    }
+
+    public RecorderNotificationSource(SourceContext sourceContext, Runnable onChange) {
+        this(sourceContext, onChange, System::currentTimeMillis, SystemClock::elapsedRealtime);
+    }
+
+    private RecorderNotificationSource(SourceContext sourceContext, Runnable onChange,
+            java.util.function.LongSupplier wallTime, java.util.function.LongSupplier elapsedTime) {
+        super(sourceContext);
         this.apps = new AppLook(this.ctx);
         this.onChange = onChange;
         this.wallTime = wallTime;

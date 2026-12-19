@@ -21,6 +21,7 @@ import dev.android.dynamicisland.island.graphics.Colors;
 import dev.android.dynamicisland.island.graphics.Glyphs;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
 import java.util.List;
@@ -48,7 +49,11 @@ public final class PeekSource extends IslandSource {
     private IslandItem current;
 
     public PeekSource(Context ctx, Handler main, Runnable onChange) {
-        super(ctx);
+        this(new SourceContext(ctx), main, onChange);
+    }
+
+    public PeekSource(SourceContext sourceContext, Handler main, Runnable onChange) {
+        super(sourceContext);
         this.main = main;
         this.onChange = onChange;
     }

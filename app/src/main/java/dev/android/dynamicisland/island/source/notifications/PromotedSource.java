@@ -13,6 +13,7 @@ import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.graphics.Colors;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Refl;
 import java.util.ArrayList;
@@ -49,7 +50,11 @@ public final class PromotedSource extends IslandSource {
     private Runnable onShownChanged = () -> { };
 
     public PromotedSource(Context ctx, Handler main, Runnable onChange) {
-        super(ctx);
+        this(new SourceContext(ctx), main, onChange);
+    }
+
+    public PromotedSource(SourceContext sourceContext, Handler main, Runnable onChange) {
+        super(sourceContext);
         this.apps = new AppLook(this.ctx);
         this.onChange = onChange;
     }

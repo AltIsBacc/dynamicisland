@@ -7,11 +7,21 @@ import java.util.Objects;
 public final class SourceContext {
     private final Context context;
     private final Context applicationContext;
+    private final SourceContext applicationScope;
 
     public SourceContext(Context context) {
         this.context = Objects.requireNonNull(context, "context");
         Context application = context.getApplicationContext();
         applicationContext = application != null ? application : context;
+        applicationScope = applicationContext == context
+                ? this
+                : new SourceContext(applicationContext, applicationContext);
+    }
+
+    private SourceContext(Context context, Context applicationContext) {
+        this.context = context;
+        this.applicationContext = applicationContext;
+        applicationScope = this;
     }
 
     public Context context() {
@@ -20,5 +30,10 @@ public final class SourceContext {
 
     public Context applicationContext() {
         return applicationContext;
+    }
+
+    /** A shared context whose caller and application contexts are both the stable application context. */
+    public SourceContext applicationScope() {
+        return applicationScope;
     }
 }

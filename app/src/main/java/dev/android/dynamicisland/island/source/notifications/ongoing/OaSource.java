@@ -3,6 +3,7 @@ package dev.android.dynamicisland.island.source.notifications.ongoing;
 import dev.android.dynamicisland.island.source.calls.CallCardBuilder;
 import dev.android.dynamicisland.island.source.calls.WhatsAppCallClock;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.island.source.shared.ActionWords;
 import dev.android.dynamicisland.island.source.shared.ChronometerClock;
 import dev.android.dynamicisland.island.source.shared.IconLoader;
@@ -68,11 +69,15 @@ public final class OaSource extends IslandSource {
     }
 
     public OaSource(Context ctx, ClassLoader cl) {
-        this(ctx, cl, new WhatsAppCallClock());
+        this(new SourceContext(ctx), cl, new WhatsAppCallClock());
     }
 
     public OaSource(Context ctx, ClassLoader cl, WhatsAppCallClock callClock) {
-        super(ctx);
+        this(new SourceContext(ctx), cl, callClock);
+    }
+
+    public OaSource(SourceContext sourceContext, ClassLoader cl, WhatsAppCallClock callClock) {
+        super(sourceContext);
         reader = new OaReader(cl);
         IconLoader icons = new IconLoader(this.ctx);
         progress = new ProgressBinder(icons);

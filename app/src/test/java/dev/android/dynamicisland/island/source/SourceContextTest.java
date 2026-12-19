@@ -38,4 +38,13 @@ public class SourceContextTest {
         assertSame(caller, context.context());
         assertSame(caller, context.applicationContext());
     }
+
+    @Test
+    public void reusesOneApplicationScopedContext() {
+        Context caller = new ContextWrapper(RuntimeEnvironment.getApplication());
+        SourceContext context = new SourceContext(caller);
+
+        assertSame(context.applicationScope(), context.applicationScope());
+        assertSame(context.applicationContext(), context.applicationScope().context());
+    }
 }

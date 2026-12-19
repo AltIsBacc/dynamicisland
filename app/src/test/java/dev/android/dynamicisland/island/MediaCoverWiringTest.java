@@ -12,6 +12,7 @@ import android.media.session.MediaController;
 import android.os.Looper;
 import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.media.MediaSource;
 import dev.android.dynamicisland.island.source.media.MediaRecordingTest;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import java.util.ArrayList;
@@ -41,9 +42,10 @@ public class MediaCoverWiringTest {
                 ReflectionHelpers.ClassParameter.from(ClassLoader.class, getClass().getClassLoader()));
         IslandSources sources = ReflectionHelpers.getField(controller, "sources");
         MediaController player = MediaRecordingTest.controller(app, "com.soundcloud.android", 0, "Song");
-        sources.media.sync(Collections.singletonList(player));
+        MediaSource media = sources.source(MediaSource.class);
+        media.sync(Collections.singletonList(player));
         List<IslandItem> before = new ArrayList<>();
-        sources.media.collect(before, null, new HashSet<>(), new HashSet<>());
+        media.collect(before, null, true, new HashSet<>(), new HashSet<>());
         assertNull(before.get(0).art);
 
         Bitmap cover = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888);
@@ -57,7 +59,7 @@ public class MediaCoverWiringTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
 
         List<IslandItem> after = new ArrayList<>();
-        sources.media.collect(after, null, new HashSet<>(), new HashSet<>());
+        media.collect(after, null, true, new HashSet<>(), new HashSet<>());
         assertEquals(Color.RED, after.get(0).art.getPixel(2, 2));
     }
 }

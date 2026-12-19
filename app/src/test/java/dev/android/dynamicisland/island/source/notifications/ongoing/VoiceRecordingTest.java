@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
 public class VoiceRecordingTest {
-    static final String RECORDER = "com.sec.android.app.voicenote";
+    public static final String RECORDER = "com.sec.android.app.voicenote";
 
     public static final class Activity {
         public String mNotiID = "voice";

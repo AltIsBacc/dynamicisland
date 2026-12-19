@@ -454,7 +454,7 @@ public final class EventSource extends IslandSource {
     }
 
     /** The title for a charging state; {@code charging} is the key used while the battery really charges. */
-    static String stateTitle(int state, String charging) {
+    public static String stateTitle(int state, String charging) {
         return state == ChargingState.PROTECTED ? "island_charge_protected"
                 : state == ChargingState.BYPASS ? "island_charge_bypass" : charging;
     }

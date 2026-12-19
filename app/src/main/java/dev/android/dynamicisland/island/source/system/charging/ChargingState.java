@@ -59,7 +59,7 @@ public final class ChargingState {
     }
 
     /** The raw values, for the Diagnostics report. */
-    static String describe(Intent battery) {
+    public static String describe(Intent battery) {
         if (battery == null) return "no battery state";
         return "plugged=" + battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
                 + " status=" + battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)

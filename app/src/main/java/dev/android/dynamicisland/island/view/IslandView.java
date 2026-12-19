@@ -25,6 +25,8 @@ import dev.android.dynamicisland.island.graphics.Easing;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.graphics.FramePacer;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.profiling.IslandProfiler;
+import dev.android.dynamicisland.island.profiling.Profiler;
 import dev.android.dynamicisland.island.view.card.Btn;
 import dev.android.dynamicisland.island.view.card.MediaBody;
 import dev.android.dynamicisland.island.view.card.SliderBody;
@@ -1267,10 +1269,16 @@ public final class IslandView extends View implements Choreographer.FrameCallbac
 
     @Override
     protected void onDraw(Canvas canvas) {
+        Profiler f = IslandProfiler.frame();
+        f.startTick();
+        f.push("draw");
         try {
             paint(canvas);
         } catch (Throwable t) {
             XLog.once("IslandView.onDraw", t);
+        } finally {
+            f.pop();
+            f.endTick();
         }
     }
 

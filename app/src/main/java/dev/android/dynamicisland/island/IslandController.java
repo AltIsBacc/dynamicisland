@@ -16,6 +16,8 @@ import android.view.View;
 import dev.android.dynamicisland.island.feedback.AudioLevels;
 import dev.android.dynamicisland.island.feedback.Haptics;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.profiling.IslandProfiler;
+import dev.android.dynamicisland.island.profiling.Profiler;
 import dev.android.dynamicisland.island.source.calls.CallSource;
 import dev.android.dynamicisland.island.source.calls.IncomingCallSource;
 import dev.android.dynamicisland.island.source.media.CastSource;
@@ -90,6 +92,9 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
 
     private IslandController(Context ctx, ClassLoader classLoader) {
         this.ctx = ctx;
+        IslandProfiler.init(ctx);
+        Diagnostics.live("refresh profile", () -> IslandProfiler.report("refresh"));
+        Diagnostics.live("frame profile", () -> IslandProfiler.report("frame"));
         refreshScheduler = new IslandRefreshScheduler(main, this::refreshNow);
         recordingInput = new dev.android.dynamicisland.island.feedback.RecorderInput(ctx, () -> {
             IslandView current = placementView();
@@ -567,13 +572,20 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
 
     /** Rebuilds the item list from all sources and hands it to the view. A failure only skips this refresh. */
     private void refreshNow() {
+        Profiler p = IslandProfiler.refresh();
+        p.startTick();
         try {
+            p.push("shade rows");
             ShadeMediaPlayer.refreshRecordingRows();
+            p.pop();
+            p.push("window");
             placement.ensureWindow(false);
+            p.pop();
             IslandView view = placement.view();
             if (view == null) {
                 return;
             }
+            p.push("gather");
             IslandSources.Gathered gathered = sources.gather();
             if (ModuleSettings.systemPopupStyle()) {
                 // Native popup rows take precedence. Samsung's app-owned call mini-window has no heads-up row
@@ -583,13 +595,19 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
                 sources.source(PeekSource.class).dismiss(sources.source(PeekSource.class).showing());
                 gathered.items.removeIf(item -> item.key.startsWith("peek:"));
             }
+            p.pop();
             long now = SystemClock.uptimeMillis();
+            p.push("arrange");
             ItemLedger.Arrangement shape = ledger.arrange(gathered.items, gathered.hiddenByForeground, now);
+            p.pop();
             view.setGlowSession(gathered.glowSession);
             java.util.Set<String> ringing = new java.util.HashSet<>(sources.source(IncomingCallSource.class).activeKeys());
             for (IslandItem item : gathered.items) if (item.incomingCall) ringing.add(item.key);
             incomingBanner.beforeUpdate(view, ringing, shape.shown);
+            p.push("setItems");
             view.setItems(shape.shown, shape.hint, shape.bubbled);
+            p.pop();
+            p.push("postRender");
             if (incomingBanner.show(view, shape.shown)) {
                 for (IslandItem item : shape.shown) if (item.incomingCall && view.isShowingCard(item))
                     dev.android.dynamicisland.xposed.hooks.HeadsUpHooks.dismissStock(item.sourceKey);
@@ -615,8 +633,11 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
             }
             placement.updateExitPackages(gathered.packages);
             onIslandFrame();
+            p.pop();
         } catch (Throwable t) {
             XLog.once("IslandController.refreshNow", t);
+        } finally {
+            p.endTick();
         }
     }
 }

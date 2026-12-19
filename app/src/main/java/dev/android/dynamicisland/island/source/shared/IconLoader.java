@@ -44,7 +44,7 @@ public final class IconLoader {
         return load(icon, null);
     }
 
-    String resourceName(Icon icon, String pkg) {
+    public String resourceName(Icon icon, String pkg) {
         if (icon == null || icon.getType() != Icon.TYPE_RESOURCE) return "";
         try {
             return ctx.getPackageManager().getResourcesForApplication(pkg).getResourceEntryName(icon.getResId());
@@ -113,7 +113,7 @@ public final class IconLoader {
     }
 
     /** Work / private profile badge, as the stock notification card shows it; null for the main user. */
-    Drawable profileBadge(int userId) {
+    public Drawable profileBadge(int userId) {
         if (userId == 0) {
             return null;
         }
@@ -137,7 +137,7 @@ public final class IconLoader {
      * Kakao Navi's "livebridge_" notifications put the label of the app they mirror in the sub text;
      * the icon of that app is returned, or null for any other notification.
      */
-    Drawable mirroredAppIcon(String pkg, Notification n) {
+    public Drawable mirroredAppIcon(String pkg, Notification n) {
         if (n == null || !KAKAO_NAVI.equals(pkg)) {
             return null;
         }

@@ -39,7 +39,7 @@ public final class CastSource extends IslandSource {
         public final long generation;
         public final long start;
 
-        RecorderLifecycle(String pkg, long generation, long start) {
+        public RecorderLifecycle(String pkg, long generation, long start) {
             this.pkg = pkg;
             this.generation = generation;
             this.start = start;

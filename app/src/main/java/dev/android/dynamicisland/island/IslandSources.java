@@ -5,6 +5,7 @@ import android.os.Handler;
 import android.os.SystemClock;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.profiling.IslandProfiler;
 import dev.android.dynamicisland.island.source.calls.CallSource;
 import dev.android.dynamicisland.island.source.calls.IncomingCallSource;
 import dev.android.dynamicisland.island.source.calls.WhatsAppCallClock;
@@ -53,6 +54,9 @@ final class IslandSources {
     private final SourceContext sourceContext;
     private final SourceRegistry registry = new SourceRegistry();
     private final ForegroundApp foregroundApp;
+    final ProgressSource progress;
+    final PromotedSource promoted;
+    final PeekSource peeks;
 
     IslandSources(Context ctx, ClassLoader classLoader, Handler main, Runnable onChange) {
         this.ctx = ctx;
@@ -66,11 +70,11 @@ final class IslandSources {
         MediaSource media = registry.register(new MediaSource(appContext, main, onChange));
         CastSource cast = registry.register(new CastSource(appContext));
         OaSource ongoing = registry.register(new OaSource(appSourceContext, classLoader, callClock));
-        ProgressSource progress = registry.register(new ProgressSource(appSourceContext, main, onChange));
-        PromotedSource promoted = registry.register(new PromotedSource(appSourceContext, main, onChange));
+        progress = registry.register(new ProgressSource(appSourceContext, main, onChange));
+        promoted = registry.register(new PromotedSource(appSourceContext, main, onChange));
         RecorderNotificationSource recorder = registry.register(new RecorderNotificationSource(appSourceContext, onChange));
         RuleSource rules = registry.register(new RuleSource(appSourceContext, main, onChange));
-        registry.register(new PeekSource(appSourceContext, main, onChange));
+        peeks = registry.register(new PeekSource(appSourceContext, main, onChange));
         registry.register(new EventSource(appContext, main, onChange));
         registry.register(new ChargingSource(appContext, main, onChange));
         registry.register(new HeadsetSource(appContext, main, onChange));
@@ -119,7 +123,9 @@ final class IslandSources {
 
     Gathered gather() {
         Gathered out = new Gathered();
+        IslandProfiler.refresh().push("foreground");
         ForegroundApp.State state = foregroundApp.read();
+        IslandProfiler.refresh().pop();
         String foreground = state.packageName;
 
         SourceGuard.guarded("live notifications", () -> source(OaSource.class).collect(
@@ -156,6 +162,7 @@ final class IslandSources {
             out.items.removeIf(TorchSource::isStockItem);
         }
 
+        IslandProfiler.refresh().push("merge");
         if (ModuleSettings.accentSystem()) ModuleSettings.refreshSystemAccent(ctx);
         int accent = ModuleSettings.accentOverride();
         for (IslandItem item : out.items) {
@@ -164,6 +171,7 @@ final class IslandSources {
         }
         SwitchGate.apply(out.items);
         ItemDedupe.apply(out.items, HideDuplicated::copyKeysOf);
+        IslandProfiler.refresh().pop();
         return out;
     }
 

@@ -14,7 +14,7 @@ Build, test and compatibility details for contributors. The user-facing overview
 xposed/            entry point, reflection helpers (Refl), SafeHook, CrashGuard, Diagnostics
 xposed/integration/ package-scoped integration modules and the load-package dispatcher
 xposed/hooks/      System UI hooks (stock chip hiding, controller capture, shade cards, shade music player, heads-up)
-island/            IslandController, NotificationSnapshot and IslandItemChangeLogger: notification intake, source collection and display state
+island/            IslandController, refresh scheduling, notification snapshots, source collection and item change logging
 island/model/      IslandItem and its enums (plain data)
 island/source/     data sources: notifications (OaSource), media, calls, battery/sound events, privacy, cast, progress, rules, peeks
 island/detect/     text heuristics: one-time codes, VoIP calls, text progress, icon contrast

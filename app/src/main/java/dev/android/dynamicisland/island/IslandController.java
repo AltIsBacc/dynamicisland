@@ -58,6 +58,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     private final Context ctx;
     /** All callbacks and UI work run here. */
     private final Handler main = new dev.android.dynamicisland.xposed.GuardedHandler(Looper.getMainLooper());
+    private final IslandRefreshScheduler refreshScheduler;
     private final AudioLevels audio = new AudioLevels();
     private final dev.android.dynamicisland.island.feedback.RecorderInput recordingInput;
     private final Haptics haptics;
@@ -72,12 +73,11 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     private final ShadeDragRelay shadeDrag;
     private final ShadeWatch shadeWatch;
 
-    private boolean refreshPosted;
-    private final Runnable refreshRunnable = this::refreshNow;
     private final IslandItemChangeLogger itemChangeLogger = new IslandItemChangeLogger();
 
     private IslandController(Context ctx, ClassLoader classLoader) {
         this.ctx = ctx;
+        refreshScheduler = new IslandRefreshScheduler(main, this::refreshNow);
         recordingInput = new dev.android.dynamicisland.island.feedback.RecorderInput(ctx, () -> {
             IslandView current = placementView();
             if (current != null) current.onRecordingAudioFrame();
@@ -220,12 +220,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
 
     /** Schedules one list rebuild on the main thread; many requests in a row cost a single refresh. Any thread. */
     public void requestRefresh() {
-        if (Looper.myLooper() != main.getLooper()) {
-            main.post(this::requestRefresh);
-        } else if (!refreshPosted) {
-            refreshPosted = true;
-            main.post(refreshRunnable);
-        }
+        refreshScheduler.request();
     }
 
     public void onStatusBarViewAttached(View statusBar) {
@@ -601,7 +596,6 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     /** Rebuilds the item list from all sources and hands it to the view. A failure only skips this refresh. */
     private void refreshNow() {
         try {
-            refreshPosted = false;
             ShadeMediaPlayer.refreshRecordingRows();
             placement.ensureWindow(false);
             IslandView view = placement.view();
@@ -650,7 +644,6 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
             placement.updateExitPackages(gathered.packages);
             onIslandFrame();
         } catch (Throwable t) {
-            refreshPosted = false;
             XLog.once("IslandController.refreshNow", t);
         }
     }

@@ -86,6 +86,8 @@ public final class IslandWindow {
     private boolean added;
     private boolean watchingOutside;
     private boolean rotationHandoff;
+    private boolean rotationSurfaceHidden;
+    private boolean shown;
     private int requestedHeight;
 
     /** Callbacks for changes the window cannot handle itself. */
@@ -209,16 +211,28 @@ public final class IslandWindow {
     }
 
     public void setShown(boolean shown) {
-        int visibility = shown ? View.VISIBLE : View.GONE;
-        if (root.getVisibility() != visibility) {
-            root.setVisibility(visibility);
-            if (!shown && pillSampler != null) {
+        this.shown = shown;
+        updateRootVisibility();
+        if (!shown) {
+            if (pillSampler != null) {
                 pillSamplingRequested = false;
                 pillSampler.update(null, false);
             }
-            if (!shown && materialCapture != null) materialCapture.stop();
-            if (!shown) view.clearMaterialBackdrop();
+            if (materialCapture != null) materialCapture.stop();
+            view.clearMaterialBackdrop();
         }
+    }
+
+    /** Hides the window surface during the platform rotation animation without discarding its new layout. */
+    public void setRotationSurfaceHidden(boolean hidden) {
+        if (rotationSurfaceHidden == hidden) return;
+        rotationSurfaceHidden = hidden;
+        updateRootVisibility();
+    }
+
+    private void updateRootVisibility() {
+        int visibility = !shown ? View.GONE : rotationSurfaceHidden ? View.INVISIBLE : View.VISIBLE;
+        if (root.getVisibility() != visibility) root.setVisibility(visibility);
     }
 
     /** Also stop workers when the display stops producing frames before a final pre-draw can run. */

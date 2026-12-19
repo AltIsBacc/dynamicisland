@@ -524,6 +524,7 @@ final class IslandPlacement implements Choreographer.FrameCallback {
                 rotationContentScale = 0.85f;
                 rotationContentBlurPx = 4f;
                 applyRotationTransition();
+                window.setRotationSurfaceHidden(true);
                 refreshRotationGeometry(generation);
             }
         });
@@ -574,6 +575,7 @@ final class IslandPlacement implements Choreographer.FrameCallback {
         rotationContentScale = 0.9f;
         rotationContentBlurPx = 4f;
         applyRotationTransition();
+        window.setRotationSurfaceHidden(false);
 
         ValueAnimator content = ValueAnimator.ofFloat(0f, 1f);
         rotationContentAnimator = content;
@@ -666,6 +668,7 @@ final class IslandPlacement implements Choreographer.FrameCallback {
         rotationTransition.finish(generation);
         if (window != null) {
             window.setRotationTransition(0f, 1f, 1f, 1f, 1f, 0f);
+            window.setRotationSurfaceHidden(false);
             window.setRotationHandoff(false);
         }
     }

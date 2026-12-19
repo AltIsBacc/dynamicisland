@@ -23,6 +23,7 @@ import dev.android.dynamicisland.island.graphics.ArtworkPalette;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
 import dev.android.dynamicisland.xposed.Refl;
@@ -175,6 +176,16 @@ public final class MediaSource extends IslandSource {
     }
 
     /** A cached/unknown foreground is rechecked before a newly selected session is admitted. */
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out, frame.foreground, frame.foregroundConfirmed, frame.hiddenByForeground, frame.packages);
+    }
+
+    @Override
+    public boolean dependsOnForeground() {
+        return true;
+    }
+
     public void collect(List<IslandItem> out, String foreground, boolean confirmedForeground,
             Set<String> hiddenByForeground, Collection<String> packages) {
         cancelForegroundRetry();

@@ -10,6 +10,7 @@ import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
 import java.util.LinkedHashMap;
@@ -123,6 +124,11 @@ public final class HeadsetSource extends IslandSource {
         item.icon = GlyphIcon.of(GlyphIcon.Kind.HEADPHONES);
         item.accent = 0xFFFFFFFF;
         return item;
+    }
+
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out);
     }
 
     public void collect(List<IslandItem> out) {

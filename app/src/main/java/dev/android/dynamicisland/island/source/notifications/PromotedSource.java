@@ -13,6 +13,7 @@ import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.graphics.Colors;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Refl;
@@ -129,6 +130,16 @@ public final class PromotedSource extends IslandSource {
             items.putAll(fresh);
             notifyUpdated();
         }
+    }
+
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out, frame.foreground);
+    }
+
+    @Override
+    public boolean dependsOnForeground() {
+        return true;
     }
 
     public void collect(List<IslandItem> out, String foregroundPackage) {

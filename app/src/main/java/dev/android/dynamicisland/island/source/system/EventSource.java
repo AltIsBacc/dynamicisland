@@ -19,6 +19,7 @@ import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.island.source.system.charging.ChargingState;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Refl;
@@ -305,6 +306,11 @@ public final class EventSource extends IslandSource {
     }
 
     /** Adds the events that are still alive and schedules the refresh that removes them. */
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out);
+    }
+
     public void collect(List<IslandItem> out) {
         if (events.isEmpty()) {
             pruneBluetooth();

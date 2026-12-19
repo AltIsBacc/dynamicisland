@@ -16,6 +16,7 @@ import dev.android.dynamicisland.island.source.notifications.NotificationText;
 import dev.android.dynamicisland.island.graphics.Glyphs;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
 import java.util.ArrayList;
@@ -107,6 +108,16 @@ public final class CallSource extends IslandSource {
     }
 
     /** Adds the third-party call cards unless the system already shows its own call card. */
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out, frame.foreground);
+    }
+
+    @Override
+    public boolean dependsOnForeground() {
+        return true;
+    }
+
     public void collect(List<IslandItem> out, String foregroundPackage) {
         if (items.isEmpty() || !ModuleSettings.thirdPartyCalls()) {
             return;

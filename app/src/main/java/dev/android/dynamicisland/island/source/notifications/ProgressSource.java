@@ -13,6 +13,7 @@ import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.graphics.Colors;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.island.rules.RuleStore;
 import dev.android.dynamicisland.settings.ModuleSettings;
@@ -166,6 +167,16 @@ public final class ProgressSource extends IslandSource {
     }
 
     /** Adds the progress cards, except for the foreground app and those One UI already shows as live notification. */
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out, frame.foreground);
+    }
+
+    @Override
+    public boolean dependsOnForeground() {
+        return true;
+    }
+
     public void collect(List<IslandItem> out, String foregroundPackage) {
         if (items.isEmpty() || !ModuleSettings.progressNotifications()) {
             publishShown(Collections.emptySet());

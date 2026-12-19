@@ -6,10 +6,12 @@ import android.os.SystemClock;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.profiling.IslandProfiler;
+import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceContext;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.island.source.calls.CallSource;
 import dev.android.dynamicisland.island.source.calls.IncomingCallSource;
 import dev.android.dynamicisland.island.source.calls.WhatsAppCallClock;
-import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.island.source.media.CastSource;
 import dev.android.dynamicisland.island.source.media.HeadsetSource;
 import dev.android.dynamicisland.island.source.media.MediaSource;
@@ -47,6 +49,24 @@ final class IslandSources {
         final Set<String> packages = new LinkedHashSet<>();
     }
 
+    private interface Stage {
+        String name();
+        void run(Gathered out, SourceFrame frame, ForegroundApp.State state);
+    }
+
+    private interface StageBody {
+        void run(Gathered out, SourceFrame frame, ForegroundApp.State state);
+    }
+
+    private static Stage stage(String name, StageBody body) {
+        return new Stage() {
+            @Override public String name() { return name; }
+            @Override public void run(Gathered out, SourceFrame frame, ForegroundApp.State state) {
+                body.run(out, frame, state);
+            }
+        };
+    }
+
     private static final long PREVIEW_RECHECK_MS = 2500;
     private final Context ctx;
     private final Handler main;
@@ -54,6 +74,7 @@ final class IslandSources {
     private final SourceContext sourceContext;
     private final IslandSourceRegistry registry = new IslandSourceRegistry();
     private final ForegroundApp foregroundApp;
+    private final List<Stage> stages = new ArrayList<>();
     final ProgressSource progress;
     final PromotedSource promoted;
     final PeekSource peeks;
@@ -95,6 +116,65 @@ final class IslandSources {
         rules.setOnShownChanged(rebuildShade);
         torch.onShownChanged = rebuildShade;
         foregroundApp = new ForegroundApp(appContext, ongoing::foregroundPackage);
+
+        stages.add(stageOf(OaSource.class));
+        stages.add(stage("drop transfers", (out, frame, state) -> {
+            if (!ModuleSettings.progressNotifications()) {
+                out.items.removeIf(item -> item.transfer);
+            }
+        }));
+        stages.add(stageOf(MediaSource.class));
+        stages.add(stage("music glow", (out, frame, state) -> {
+            if (ModuleSettings.ambientGlow()) {
+                out.glowSession = SourceGuard.value("music glow", () -> source(MediaSource.class).glowSession());
+            }
+        }));
+        stages.add(stageOf(CastSource.class));
+        stages.add(stageOf(RecorderNotificationSource.class));
+        stages.add(stageOf(EventSource.class));
+        stages.add(stageOf(ChargingSource.class));
+        stages.add(stageOf(HeadsetSource.class));
+        stages.add(stageOf(HotspotSource.class));
+        stages.add(stageOf(UnlockSource.class));
+        stages.add(stage("drop stock charging", (out, frame, state) -> {
+            ChargingSource charging = source(ChargingSource.class);
+            if (charging.isOffering() && ModuleSettings.stockChargingAnimation()) {
+                out.items.removeIf(item -> "event:charging".equals(item.key));
+            }
+        }));
+        stages.add(stageOf(TorchSource.class));
+        stages.add(stage("placement preview", (out, frame, state) -> {
+            if (ModuleSettings.placementPreviewActive()) {
+                out.items.add(placementSample());
+                main.removeCallbacks(onChange);
+                main.postDelayed(onChange, PREVIEW_RECHECK_MS); // hide the sample when the page stops requesting it
+            }
+        }));
+        stages.add(stageOf(PrivacySource.class));
+        stages.add(stageOf(PromotedSource.class));
+        stages.add(stageOf(ProgressSource.class));
+        stages.add(stageOf(RuleSource.class));
+        stages.add(stageOf(CallSource.class));
+        stages.add(stageOf(IncomingCallSource.class));
+        stages.add(stageOf(PeekSource.class));
+        stages.add(stage("drop stock torch", (out, frame, state) -> {
+            if (source(TorchSource.class).replacesStockNotification()) {
+                out.items.removeIf(TorchSource::isStockItem);
+            }
+        }));
+    }
+
+    private Stage stageOf(Class<? extends IslandSource> type) {
+        IslandSource source = registry.get(type);
+        String name = source.id();
+        return stage(name, (out, frame, state) ->
+                SourceGuard.guarded(name, () -> source.collect(frame, out.items)));
+    }
+
+    List<String> stageNames() {
+        List<String> names = new ArrayList<>();
+        for (Stage stage : stages) names.add(stage.name());
+        return names;
     }
 
     /** Starts listeners; failures remain isolated to the same groups as before. */
@@ -126,40 +206,9 @@ final class IslandSources {
         IslandProfiler.refresh().push("foreground");
         ForegroundApp.State state = foregroundApp.read();
         IslandProfiler.refresh().pop();
-        String foreground = state.packageName;
-
-        SourceGuard.guarded("live notifications", () -> source(OaSource.class).collect(
-                out.items, out.hiddenByForeground, out.packages, foreground, state.confirmed));
-        if (!ModuleSettings.progressNotifications()) {
-            out.items.removeIf(item -> item.transfer);
-        }
-        SourceGuard.guarded("media", () -> source(MediaSource.class).collect(
-                out.items, foreground, state.confirmed, out.hiddenByForeground, out.packages));
-        if (ModuleSettings.ambientGlow()) {
-            out.glowSession = SourceGuard.value("music glow", () -> source(MediaSource.class).glowSession());
-        }
-        SourceGuard.guarded("cast", () -> source(CastSource.class).collect(out.items));
-        SourceGuard.guarded("recorder notification", () -> source(RecorderNotificationSource.class).collect(out.items));
-        collectDeviceEvents(out.items);
-        ChargingSource charging = source(ChargingSource.class);
-        if (charging.isOffering() && ModuleSettings.stockChargingAnimation()) {
-            out.items.removeIf(item -> "event:charging".equals(item.key));
-        }
-        SourceGuard.guarded("torch", () -> source(TorchSource.class).collect(out.items));
-        if (ModuleSettings.placementPreviewActive()) {
-            out.items.add(placementSample());
-            main.removeCallbacks(onChange);
-            main.postDelayed(onChange, PREVIEW_RECHECK_MS); // hide the sample when the page stops requesting it
-        }
-        SourceGuard.guarded("privacy", () -> source(PrivacySource.class).collect(out.items, foreground));
-        SourceGuard.guarded("live notifications", () -> source(PromotedSource.class).collect(out.items, foreground));
-        SourceGuard.guarded("progress", () -> source(ProgressSource.class).collect(out.items, foreground));
-        SourceGuard.guarded("rules", () -> source(RuleSource.class).collect(out.items, foreground));
-        SourceGuard.guarded("calls", () -> source(CallSource.class).collect(out.items, foreground));
-        SourceGuard.guarded("incoming calls", () -> source(IncomingCallSource.class).collect(out.items, foreground));
-        SourceGuard.guarded("peeks", () -> source(PeekSource.class).collect(out.items));
-        if (source(TorchSource.class).replacesStockNotification()) {
-            out.items.removeIf(TorchSource::isStockItem);
+        SourceFrame frame = new SourceFrame(state.packageName, state.confirmed, out.hiddenByForeground, out.packages);
+        for (Stage stage : stages) {
+            stage.run(out, frame, state);
         }
 
         IslandProfiler.refresh().push("merge");
@@ -173,14 +222,6 @@ final class IslandSources {
         ItemDedupe.apply(out.items, HideDuplicated::copyKeysOf);
         IslandProfiler.refresh().pop();
         return out;
-    }
-
-    private void collectDeviceEvents(List<IslandItem> items) {
-        SourceGuard.guarded("events", () -> source(EventSource.class).collect(items));
-        SourceGuard.guarded("charging info", () -> source(ChargingSource.class).collect(items));
-        SourceGuard.guarded("headset", () -> source(HeadsetSource.class).collect(items));
-        SourceGuard.guarded("hotspot", () -> source(HotspotSource.class).collect(items));
-        SourceGuard.guarded("unlock notice", () -> source(UnlockSource.class).collect(items));
     }
 
     <T extends dev.android.dynamicisland.island.source.IslandSource> T source(Class<T> type) {

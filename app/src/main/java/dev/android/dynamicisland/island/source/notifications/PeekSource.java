@@ -21,6 +21,7 @@ import dev.android.dynamicisland.island.graphics.Colors;
 import dev.android.dynamicisland.island.graphics.Glyphs;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
@@ -90,6 +91,11 @@ public final class PeekSource extends IslandSource {
         if (current == item) {
             current = null;
         }
+    }
+
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out);
     }
 
     public void collect(List<IslandItem> out) {

@@ -13,6 +13,7 @@ import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Refl;
 import dev.android.dynamicisland.xposed.XLog;
@@ -185,6 +186,16 @@ public final class PrivacySource extends IslandSource {
     }
 
     /** Adds the island while a sensor is (or was a moment ago) in use. */
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out, frame.foreground);
+    }
+
+    @Override
+    public boolean dependsOnForeground() {
+        return true;
+    }
+
     public void collect(List<IslandItem> out, String foregroundPackage) {
         if (uses.isEmpty() || !ModuleSettings.privacyIndicator()) {
             return;

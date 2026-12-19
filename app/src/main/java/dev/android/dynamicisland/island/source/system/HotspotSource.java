@@ -13,6 +13,7 @@ import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Refl;
 import dev.android.dynamicisland.xposed.XLog;
@@ -195,6 +196,11 @@ public final class HotspotSource extends IslandSource {
 
     private int clientsOn(Set<String> interfaces) {
         return clientsOn(interfaces, new File("/proc/net/arp"));
+    }
+
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out);
     }
 
     public void collect(List<IslandItem> out) {

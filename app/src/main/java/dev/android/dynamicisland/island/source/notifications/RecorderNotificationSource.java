@@ -13,6 +13,7 @@ import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.xposed.XLog;
 import dev.android.dynamicisland.settings.ModuleSettings;
@@ -212,6 +213,11 @@ public final class RecorderNotificationSource extends IslandSource {
     }
 
     /** Adds the card unless a recording card is already there. */
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out);
+    }
+
     public synchronized void collect(List<IslandItem> out) {
         if (!ModuleSettings.screenRecordingCard()) {
             publish(Collections.emptySet()); // no card: the recorder's own notification stays in the panel

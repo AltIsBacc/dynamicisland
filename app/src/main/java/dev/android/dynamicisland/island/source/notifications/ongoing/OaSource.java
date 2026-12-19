@@ -3,6 +3,7 @@ package dev.android.dynamicisland.island.source.notifications.ongoing;
 import dev.android.dynamicisland.island.source.calls.CallCardBuilder;
 import dev.android.dynamicisland.island.source.calls.WhatsAppCallClock;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.island.source.shared.ActionWords;
 import dev.android.dynamicisland.island.source.shared.ChronometerClock;
@@ -132,6 +133,16 @@ public final class OaSource extends IslandSource {
     /** Shares the same foreground snapshot as the media and ordinary-notification sources. */
     public void collect(List<IslandItem> out, Set<String> hiddenByForeground, Collection<String> packages, String foreground) {
         collect(out, hiddenByForeground, packages, foreground, false);
+    }
+
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out, frame.hiddenByForeground, frame.packages, frame.foreground, frame.foregroundConfirmed);
+    }
+
+    @Override
+    public boolean dependsOnForeground() {
+        return true;
     }
 
     /** {@code foregroundConfirmed}: the foreground package comes from a fresh task snapshot, not the vendor's cache. */

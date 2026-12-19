@@ -13,6 +13,7 @@ import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.graphics.Colors;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.island.rules.RuleDictionary;
 import dev.android.dynamicisland.island.rules.RuleStore;
@@ -213,6 +214,16 @@ public final class RuleSource extends IslandSource {
     }
 
     /** Adds the cards, except for the foreground app's and those already shown another way. */
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out, frame.foreground);
+    }
+
+    @Override
+    public boolean dependsOnForeground() {
+        return true;
+    }
+
     public void collect(List<IslandItem> out, String foregroundPackage) {
         long collectedAt = clock.getAsLong();
         for (IslandItem item : items.values()) {

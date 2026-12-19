@@ -9,6 +9,7 @@ import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.IslandSource;
+import dev.android.dynamicisland.island.source.SourceFrame;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Diagnostics;
 import dev.android.dynamicisland.xposed.Refl;
@@ -171,6 +172,11 @@ public final class UnlockSource extends IslandSource {
             case TRUSTED: return "island_unlocked_trusted";
             default: return "island_unlocked_pin";
         }
+    }
+
+    @Override
+    public void collect(SourceFrame frame, List<IslandItem> out) {
+        collect(out);
     }
 
     public void collect(List<IslandItem> out) {

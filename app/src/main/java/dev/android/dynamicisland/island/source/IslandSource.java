@@ -1,6 +1,7 @@
 package dev.android.dynamicisland.island.source;
 
 import android.content.Context;
+import dev.android.dynamicisland.island.model.IslandItem;
 import java.util.Objects;
 
 /** Common Android-context access for island sources. */
@@ -34,4 +35,8 @@ public abstract class IslandSource {
     public String id() {
         return getClass().getSimpleName();
     }
+
+    public void collect(SourceFrame frame, java.util.List<IslandItem> out) { }
+
+    public boolean dependsOnForeground() { return false; }
 }

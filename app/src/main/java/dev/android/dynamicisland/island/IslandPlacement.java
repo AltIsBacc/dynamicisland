@@ -62,11 +62,9 @@ final class IslandPlacement implements Choreographer.FrameCallback {
     private static final float FALLBACK_CENTER_Y_PORTRAIT_DP = 22.0f;
     private static final float FALLBACK_CENTER_Y_LANDSCAPE_DP = 15.0f;
     private static final float ROTATION_OFFSET_DP = 48.0f;
-    private static final long ROTATION_DISMISS_MS = 120L;
     private static final long ROTATION_CONTENT_IN_DELAY_MS = 110L;
     private static final long ROTATION_CONTENT_IN_MS = 220L;
     private static final long ROTATION_ISLAND_ALPHA_IN_MS = 100L;
-    private static final PathInterpolator ROTATION_DISMISS_CURVE = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
     private static final PathInterpolator ROTATION_CONTENT_IN_CURVE = new PathInterpolator(0.2f, 0f, 0f, 1f);
 
     private final Context ctx;
@@ -99,7 +97,6 @@ final class IslandPlacement implements Choreographer.FrameCallback {
 
     private int neededHeight;
     private boolean geometryPending;
-    private ValueAnimator rotationAnimator;
     private ValueAnimator rotationContentAnimator;
     private Spring rotationSpring;
     private long activeRotationGeneration;
@@ -469,37 +466,10 @@ final class IslandPlacement implements Choreographer.FrameCallback {
             return;
         }
         window.setRotationHandoff(true);
-        animateRotationExit(generation);
-    }
-
-    private void animateRotationExit(long generation) {
-        float fromAlpha = rotationAlpha;
-        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-        rotationAnimator = animator;
-        animator.setDuration(Spring.paced(ROTATION_DISMISS_MS));
-        animator.setInterpolator(ROTATION_DISMISS_CURVE);
-        animator.addUpdateListener(valueAnimator -> {
-            if (!rotationTransition.isCurrent(generation)) return;
-            if (window == null || !window.isAdded()) {
-                cancelRotationAnimations();
-                resetRotationTransition(generation);
-                return;
-            }
-            rotationAlpha = fromAlpha * (1f - (float) valueAnimator.getAnimatedValue());
-            applyRotationTransition();
-        });
-        animator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                if (rotationAnimator == animator) rotationAnimator = null;
-                if (!rotationTransition.isCurrent(generation)) return;
-                rotationAlpha = 0f;
-                applyRotationTransition();
-                window.setRotationSurfaceHidden(true);
-                refreshRotationGeometry(generation);
-            }
-        });
-        animator.start();
+        rotationAlpha = 0f;
+        applyRotationTransition();
+        window.setRotationSurfaceHidden(true);
+        refreshRotationGeometry(generation);
     }
 
     private void refreshRotationGeometry(long generation) {
@@ -654,12 +624,6 @@ final class IslandPlacement implements Choreographer.FrameCallback {
 
     private void cancelRotationAnimations() {
         choreographer.removeFrameCallback(this);
-        if (rotationAnimator != null) {
-            rotationAnimator.removeAllUpdateListeners();
-            rotationAnimator.removeAllListeners();
-            rotationAnimator.cancel();
-            rotationAnimator = null;
-        }
         if (rotationContentAnimator != null) {
             rotationContentAnimator.removeAllUpdateListeners();
             rotationContentAnimator.removeAllListeners();

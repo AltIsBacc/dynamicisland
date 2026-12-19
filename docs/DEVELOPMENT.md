@@ -4,7 +4,7 @@ Build, test and compatibility details for contributors. The user-facing overview
 
 ## Target
 
-- App package: `dev.android.dynamicisland`; scope: `com.android.systemui`.
+- App package: `dev.android.dynamicisland`; current LSPosed scope: `com.android.systemui`.
 - Samsung One UI 7 / 8 / 9 (Android 15 / 16 / 17); minSdk 35, compileSdk / targetSdk 36. Xposed API 93 (legacy API, `XSharedPreferences` for settings).
 - Everything hooks private System UI classes by name (see `xposed/hooks/SystemUiHooks`). When a System UI update renames something, the log line `SystemUI hooks installed ... N hook(s) did not attach: [...]` and the in-app diagnostics list exactly which hooks to update.
 
@@ -12,6 +12,7 @@ Build, test and compatibility details for contributors. The user-facing overview
 
 ```
 xposed/            entry point, reflection helpers (Refl), SafeHook, CrashGuard, Diagnostics
+xposed/integration/ package-scoped integration modules and the load-package dispatcher
 xposed/hooks/      System UI hooks (stock chip hiding, controller capture, shade cards, shade music player, heads-up)
 island/            IslandController: collects items from the sources and drives the island
 island/model/      IslandItem and its enums (plain data)
@@ -49,6 +50,7 @@ The expanded island defaults to Classic, with the existing fill, native blur, ri
 - The module code runs inside System UI. Settings are read there through `XSharedPreferences` on a background thread when the settings app says it wrote one, and otherwise once a minute (`ModuleSettings`); every getter falls back to its default when the file is unreadable.
 - Settings show a transient message after a saved value changes, with next-event timing for charging, connections and card timeouts. A fresh diagnostics ping checks the SystemUI connection only; it does not prove the value was applied. If no response arrives, the message offers the existing confirmed restart action. No individual preference is marked as always requiring a restart.
 - Each hook group is installed on its own (`SystemUiHooks.install`), so one that cannot attach does not take the others down. Hook bodies run through `SafeHook`, and each island source is collected inside its own try/catch.
+- `Entry` dispatches package callbacks through `xposed/integration/PackageHookRegistry`. Keep System UI changes in `SystemUiIntegration` / `xposed/hooks`; add a separate `PackageHook` implementation for an app that must be hooked to activate live notifications, and register it in the registry. Add that app's package to `res/values/arrays.xml` (`xposed_scope`) as well: LSPosed will not load the module into a package outside its configured scope. Keep each integration's process checks and hooks local to its module; do not broaden the scope preemptively.
 - `CrashGuard` counts unstable System UI starts and module-involved crashes in device-protected storage and keeps the module off after repeated failures. The state resets when the module version or the system build fingerprint changes, and an "off" verdict expires after 12 hours.
 - `Diagnostics` keeps a report (stages, facts, errors) and publishes it to the global setting `dynamicisland_report`, which the settings app reads.
 - The island window is created when the status bar view attaches, or by a 15 second fallback timer.

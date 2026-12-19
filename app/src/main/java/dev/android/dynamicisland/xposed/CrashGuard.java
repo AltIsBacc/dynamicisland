@@ -29,7 +29,7 @@ import java.nio.charset.StandardCharsets;
  */
 public final class CrashGuard {
     /** Bump together with the module version: a new build gets a fresh chance. */
-    static final String BUILD = "0.1.17";
+    public static final String BUILD = "0.1.17";
 
     private static final long STABLE_AFTER_MS = 45_000;
     // two quick restarts (theme / font change, double reboot) are normal; three in a row are a loop
@@ -51,7 +51,7 @@ public final class CrashGuard {
     }
 
     /** @return false when the module must stay out of this System UI process. */
-    static boolean enter(ApplicationInfo app) {
+    public static boolean enter(ApplicationInfo app) {
         try {
             String base = app.deviceProtectedDataDir != null ? app.deviceProtectedDataDir : app.dataDir;
             dir = new File(base, "files");
@@ -89,7 +89,7 @@ public final class CrashGuard {
      * The module is off for this process, so nothing in it would ever publish its report and the settings app would
      * keep showing the last report of the run before. Once System UI has an application, publish the one that says why.
      */
-    static void publishReportLater() {
+    public static void publishReportLater() {
         try {
             new GuardedHandler(Looper.getMainLooper()).postDelayed(() -> {
                 try {

@@ -29,9 +29,12 @@ import dev.android.dynamicisland.island.source.system.charging.ChargingSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.hooks.HideDuplicated;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -48,21 +51,32 @@ final class IslandSources {
         final Set<String> packages = new LinkedHashSet<>();
     }
 
+    private static final class SourceOutput {
+        final List<IslandItem> items = new ArrayList<>();
+        final Set<String> hiddenByForeground = new HashSet<>();
+        final Set<String> packages = new LinkedHashSet<>();
+    }
+
+    /** Sources that inspect the shared output list and must run on every gather pass. */
+    private static final Set<Class<? extends IslandSource>> ALWAYS_COLLECT = Set.of(
+            CallSource.class, RecorderNotificationSource.class, RuleSource.class,
+            PromotedSource.class, ProgressSource.class);
+
     private interface Stage {
         String name();
-        void run(Gathered out, SourceFrame frame, ForegroundApp.State state);
+        IslandSource source();
+        void run(Gathered out);
     }
 
     private interface StageBody {
-        void run(Gathered out, SourceFrame frame, ForegroundApp.State state);
+        void run(Gathered out);
     }
 
     private static Stage stage(String name, StageBody body) {
         return new Stage() {
             @Override public String name() { return name; }
-            @Override public void run(Gathered out, SourceFrame frame, ForegroundApp.State state) {
-                body.run(out, frame, state);
-            }
+            @Override public IslandSource source() { return null; }
+            @Override public void run(Gathered out) { body.run(out); }
         };
     }
 
@@ -73,6 +87,8 @@ final class IslandSources {
     private final DirtySet dirty = new DirtySet();
     private final ForegroundApp foregroundApp;
     private final List<Stage> stages = new ArrayList<>();
+    private final Map<IslandSource, SourceOutput> cache = new HashMap<>();
+    private ForegroundApp.State lastForeground;
     final ProgressSource progress;
     final PromotedSource promoted;
     final PeekSource peeks;
@@ -113,9 +129,9 @@ final class IslandSources {
         foregroundApp = new ForegroundApp(appContext, ongoing::foregroundPackage);
 
         stages.add(stageOf(OaSource.class));
-        stages.add(stage("drop transfers", (out, frame, state) -> GatherPolicies.dropTransfersWhenDisabled(out.items)));
+        stages.add(stage("drop transfers", out -> GatherPolicies.dropTransfersWhenDisabled(out.items)));
         stages.add(stageOf(MediaSource.class));
-        stages.add(stage("music glow", (out, frame, state) -> collectGlow(out)));
+        stages.add(stage("music glow", out -> collectGlow(out)));
         stages.add(stageOf(CastSource.class));
         stages.add(stageOf(RecorderNotificationSource.class));
         stages.add(stageOf(EventSource.class));
@@ -123,7 +139,7 @@ final class IslandSources {
         stages.add(stageOf(HeadsetSource.class));
         stages.add(stageOf(HotspotSource.class));
         stages.add(stageOf(UnlockSource.class));
-        stages.add(stage("drop stock charging", (out, frame, state) ->
+        stages.add(stage("drop stock charging", out ->
                 GatherPolicies.dropStockCharging(out.items, source(ChargingSource.class))));
         stages.add(stageOf(TorchSource.class));
         stages.add(stageOf(PlacementPreviewSource.class));
@@ -134,7 +150,7 @@ final class IslandSources {
         stages.add(stageOf(CallSource.class));
         stages.add(stageOf(IncomingCallSource.class));
         stages.add(stageOf(PeekSource.class));
-        stages.add(stage("drop stock torch", (out, frame, state) ->
+        stages.add(stage("drop stock torch", out ->
                 GatherPolicies.dropStockTorch(out.items, source(TorchSource.class))));
     }
 
@@ -146,9 +162,11 @@ final class IslandSources {
 
     private Stage stageOf(Class<? extends IslandSource> type) {
         IslandSource source = registry.get(type);
-        String name = source.id();
-        return stage(name, (out, frame, state) ->
-                SourceGuard.guarded(name, () -> source.collect(frame, out.items)));
+        return new Stage() {
+            @Override public String name() { return source.id(); }
+            @Override public IslandSource source() { return source; }
+            @Override public void run(Gathered out) { }
+        };
     }
 
     List<String> stageNames() {
@@ -181,14 +199,34 @@ final class IslandSources {
         return source(OaSource.class).foregroundPackage();
     }
 
-    Gathered gather() {
+    Gathered gather(DirtySet.Drained drained) {
         Gathered out = new Gathered();
-        IslandProfiler.refresh().push("foreground");
-        ForegroundApp.State state = foregroundApp.read();
-        IslandProfiler.refresh().pop();
-        SourceFrame frame = new SourceFrame(state.packageName, state.confirmed, out.hiddenByForeground, out.packages);
+        boolean needForeground = lastForeground == null || drained.all;
+        if (!needForeground) {
+            for (IslandSource source : drained.sources) {
+                if (source.dependsOnForeground()) {
+                    needForeground = true;
+                    break;
+                }
+            }
+        }
+        boolean foregroundChanged = false;
+        if (needForeground) {
+            IslandProfiler.refresh().push("foreground");
+            ForegroundApp.State next = foregroundApp.read();
+            IslandProfiler.refresh().pop();
+            foregroundChanged = lastForeground == null
+                    || !Objects.equals(lastForeground.packageName, next.packageName)
+                    || lastForeground.confirmed != next.confirmed;
+            lastForeground = next;
+        }
         for (Stage stage : stages) {
-            stage.run(out, frame, state);
+            IslandSource source = stage.source();
+            if (source != null) {
+                collectSource(source, out, drained, foregroundChanged);
+            } else {
+                stage.run(out);
+            }
         }
 
         IslandProfiler.refresh().push("merge");
@@ -197,6 +235,35 @@ final class IslandSources {
         ItemDedupe.apply(out.items, HideDuplicated::copyKeysOf);
         IslandProfiler.refresh().pop();
         return out;
+    }
+
+    private void collectSource(IslandSource source, Gathered out, DirtySet.Drained drained, boolean foregroundChanged) {
+        if (ALWAYS_COLLECT.contains(source.getClass())) {
+            // These sources inspect the items earlier sources produced, so they run on the merged list every pass.
+            SourceFrame frame = new SourceFrame(lastForeground.packageName, lastForeground.confirmed,
+                    out.hiddenByForeground, out.packages);
+            SourceGuard.guarded(source.id(), () -> source.collect(frame, out.items));
+            return;
+        }
+        SourceOutput output = cache.get(source);
+        boolean recollect = output == null
+                || drained.all
+                || drained.sources.contains(source)
+                || (source.dependsOnForeground() && foregroundChanged);
+        if (recollect) {
+            SourceOutput fresh = new SourceOutput();
+            SourceFrame frame = new SourceFrame(lastForeground.packageName, lastForeground.confirmed,
+                    fresh.hiddenByForeground, fresh.packages);
+            SourceGuard.guarded(source.id(), () -> source.collect(frame, fresh.items));
+            output = fresh;
+            cache.put(source, output);
+        } else {
+            IslandProfiler.refresh().push("cached/" + source.id());
+            IslandProfiler.refresh().pop();
+        }
+        out.items.addAll(output.items);
+        out.hiddenByForeground.addAll(output.hiddenByForeground);
+        out.packages.addAll(output.packages);
     }
 
     <T extends dev.android.dynamicisland.island.source.IslandSource> T source(Class<T> type) {

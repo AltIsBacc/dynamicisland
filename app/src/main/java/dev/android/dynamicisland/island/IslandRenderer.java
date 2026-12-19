@@ -28,7 +28,7 @@ final class IslandRenderer {
     Rendered render(DirtySet.Drained dirty, long now) {
         Profiler p = IslandProfiler.refresh();
         p.push("gather");
-        IslandSources.Gathered gathered = sources.gather();
+        IslandSources.Gathered gathered = sources.gather(dirty);
         if (ModuleSettings.systemPopupStyle()) {
             // Native popup rows take precedence. Samsung's app-owned call mini-window has no heads-up row
             // on some builds; only that case needs the dedicated incoming-call fallback.

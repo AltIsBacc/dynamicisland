@@ -89,18 +89,18 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
         headsUp = new HeadsUpTakeover(sources, placement, this::refreshNow);
         callPopup = new SamsungCallPopupTakeover(ctx, main);
         // Incoming-call cards off: Samsung's own window owns the call until it is answered or ends.
-        callPopup.holdWhile(() -> !ModuleSettings.incomingCallCards() && sources.incoming.phoneRinging());
+        callPopup.holdWhile(() -> !ModuleSettings.incomingCallCards() && sources.calls.incoming.phoneRinging());
         shadeWatch = new ShadeWatch(main, () -> {
             IslandView current = placement.view();
             return current == null ? null : new ShadeWatch.Target() {
                 @Override public boolean needsWatching() { return current.shadeNeedsWatching(); }
                 @Override public void shade(float fraction) {
                     current.setShadeFraction(fraction);
-                    sources.events.setShadeOpen(fraction > SHADE_OPEN_FRACTION); // a missed closing report must not hold the popups back for good
+                    sources.system.events.setShadeOpen(fraction > SHADE_OPEN_FRACTION); // a missed closing report must not hold the popups back for good
                 }
             };
         }, dev.android.dynamicisland.xposed.hooks.SystemUiHooks::shadeFraction);
-        placement.setOnUnlocked(sources.unlock::onUnlocked);
+        placement.setOnUnlocked(sources.system.unlock::onUnlocked);
         launcher = new ItemLauncher(ctx, haptics, placement::view);
         replies = new IslandReplyHandler(ctx, launcher, placement::window, placement::view);
         shadeDrag = new ShadeDragRelay(ctx, placement::statusBar);
@@ -133,15 +133,15 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     }
 
     public IslandItem itemForKey(String notificationKey) {
-        return sources.oa.itemForKey(notificationKey);
+        return sources.notifications.ongoing.itemForKey(notificationKey);
     }
 
     public IslandItem mediaItemForSession(MediaSession.Token token) {
-        return sources.media.itemForSession(token);
+        return sources.media.playback.itemForSession(token);
     }
 
     public boolean isRecordingSession(MediaSession.Token token) {
-        return sources.media.isRecordingSession(token);
+        return sources.media.playback.isRecordingSession(token);
     }
 
     private final AutoOpenCards autoOpenCards = new AutoOpenCards();
@@ -152,7 +152,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
 
     public boolean ownsHeadsUp(String key) { return headsUpOwner(key) != null; }
     public Object headsUpOwner(String key) {
-        IslandItem call = sources.incoming.item(key);
+        IslandItem call = sources.calls.incoming.item(key);
         IslandView view = placement.view();
         IslandItem fallback = incomingBanner.owner(key, view);
         if (fallback != null) return fallback;
@@ -245,8 +245,8 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
      */
     public boolean peekHeadsUp(StatusBarNotification sbn) {
         if (ModuleSettings.systemPopupStyle()) return false;
-        boolean wasIncoming = sbn != null && sources.incoming.item(sbn.getKey()) != null;
-        if (sources.incoming.posted(sbn)) {
+        boolean wasIncoming = sbn != null && sources.calls.incoming.item(sbn.getKey()) != null;
+        if (sources.calls.incoming.posted(sbn)) {
             refreshNow();
             return ownsHeadsUp(sbn.getKey());
         }
@@ -290,12 +290,12 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
         IslandView view = placement.view();
         if (view == null || view.isSuppressedNow()) return false;
         boolean hideNotificationCards = ModuleSettings.hideProgressOriginals()
-                && (sources.progress.isShownOnIsland(notificationKey)
-                || sources.promoted.isShownOnIsland(notificationKey)
-                || sources.recorder.isShownOnIsland(notificationKey));
+                && (sources.notifications.progress.isShownOnIsland(notificationKey)
+                || sources.notifications.promoted.isShownOnIsland(notificationKey)
+                || sources.notifications.recorder.isShownOnIsland(notificationKey));
         return hideNotificationCards
-                || sources.rules.isShownOnIsland(notificationKey)
-                || (sources.torch.replacesStockNotification() && TorchSource.isStockNotification(notificationKey));
+                || sources.notifications.rules.isShownOnIsland(notificationKey)
+                || (sources.system.torch.replacesStockNotification() && TorchSource.isStockNotification(notificationKey));
     }
 
     /** Fed by the notification list hook: progress notifications become cards. */
@@ -316,25 +316,25 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
         NotificationSnapshot notifications = NotificationSnapshot.capture(all, ModuleSettings::appAllowed);
         lastNotifications = notifications.all;
         List<StatusBarNotification> snapshot = notifications.all;
-        sources.torch.noteStockNotification(snapshot, () -> {
+        sources.system.torch.noteStockNotification(snapshot, () -> {
             IslandView torchView = placement.view();
             return torchView != null && torchView.isSuppressedNow();
         });
         Runnable policies = () -> {
-            boolean incomingChanged = sources.incoming.update(snapshot);
+            boolean incomingChanged = sources.calls.incoming.update(snapshot);
             callPopup.setNotifications(snapshot, this::islandTakesCall);
             if (incomingChanged) requestRefresh();
             autoOpenCards.notifications(notifications.liveKeys);
             headsUp.setSnapshot(notifications);
-            sources.media.updateNotificationArt(snapshot);
+            sources.media.playback.updateNotificationArt(snapshot);
         };
         if (Looper.myLooper() == main.getLooper()) policies.run();
         else main.post(policies);
-        sources.oa.notePosted(snapshot);
-        sources.recorder.update(snapshot); // recording lifecycle is not an ordinary-notification app-filter rule
-        sources.promoted.update(snapshot);
-        sources.progress.update(notifications.allowed);
-        sources.rules.update(notifications.allowed);
+        sources.notifications.ongoing.notePosted(snapshot);
+        sources.notifications.recorder.update(snapshot); // recording lifecycle is not an ordinary-notification app-filter rule
+        sources.notifications.promoted.update(snapshot);
+        sources.notifications.progress.update(notifications.allowed);
+        sources.notifications.rules.update(notifications.allowed);
         Runnable scan = () -> {
             try {
                 headsUp.scanForCodes(snapshot);
@@ -349,7 +349,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
         } else {
             main.post(scan);
         }
-        sources.calls.update(snapshot);
+        sources.calls.calls.update(snapshot);
     }
 
     public void setOngoingActivityController(Object controller) {
@@ -358,21 +358,21 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     }
 
     public void setCallController(Object controller) {
-        sources.oa.callController = controller;
+        sources.notifications.ongoing.callController = controller;
     }
 
     public void setCastBundle(Object bundle) {
-        sources.cast.onBundle(bundle);
+        sources.media.cast.onBundle(bundle);
         requestRefresh();
     }
 
     /** Samsung's flashlight controller, which sets and remembers the torch brightness level. */
     public void setFlashlightController(Object controller) {
-        sources.torch.setSamsungController(controller);
+        sources.system.torch.setSamsungController(controller);
     }
 
     public void setCastController(Object controller) {
-        sources.cast.castController = controller;
+        sources.media.cast.castController = controller;
     }
 
     /** @param state SystemUI StatusBarState: 0 shade, 1 keyguard, 2 locked shade */
@@ -405,7 +405,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
 
     public void setShadeExpansion(float fraction) {
         if (Looper.myLooper() != main.getLooper()) { main.post(() -> setShadeExpansion(fraction)); return; }
-        sources.events.setShadeOpen(fraction > SHADE_OPEN_FRACTION);
+        sources.system.events.setShadeOpen(fraction > SHADE_OPEN_FRACTION);
         IslandView view = placement.view();
         if (view != null) {
             view.setShadeFraction(fraction);
@@ -456,9 +456,9 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     @Override
     public void onPeekClosed(String key) {
         replies.closeIfOpen();
-        IslandItem showing = sources.peeks.showing();
+        IslandItem showing = sources.notifications.peeks.showing();
         if (showing != null && showing.key.equals(key)) {
-            sources.peeks.dismiss(showing);
+            sources.notifications.peeks.dismiss(showing);
         }
         requestRefresh();
     }
@@ -466,7 +466,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     @Override
     public void onExpandedChanged(boolean expanded) {
         placement.onExpandedChanged(expanded);
-        sources.torch.onControlsExpanded(expanded);
+        sources.system.torch.onControlsExpanded(expanded);
         haptics.tick();
         dev.android.dynamicisland.xposed.hooks.ShadeLiveCards.refreshVisibleCards();
         if (!expanded) requestRefresh();
@@ -567,13 +567,13 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
                 // on some builds; only that case needs the dedicated incoming-call fallback.
                 gathered.items.removeIf(item -> item.incomingCall && item.sourceKey != null
                         && dev.android.dynamicisland.xposed.hooks.HeadsUpHooks.nativePopupPending(item.sourceKey));
-                sources.peeks.dismiss(sources.peeks.showing());
+                sources.notifications.peeks.dismiss(sources.notifications.peeks.showing());
                 gathered.items.removeIf(item -> item.key.startsWith("peek:"));
             }
             long now = SystemClock.uptimeMillis();
             ItemLedger.Arrangement shape = ledger.arrange(gathered.items, gathered.hiddenByForeground, now);
             view.setGlowSession(gathered.glowSession);
-            java.util.Set<String> ringing = new java.util.HashSet<>(sources.incoming.activeKeys());
+            java.util.Set<String> ringing = new java.util.HashSet<>(sources.calls.incoming.activeKeys());
             for (IslandItem item : gathered.items) if (item.incomingCall) ringing.add(item.key);
             incomingBanner.beforeUpdate(view, ringing, shape.shown);
             view.setItems(shape.shown, shape.hint, shape.bubbled);

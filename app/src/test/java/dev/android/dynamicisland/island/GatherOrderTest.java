@@ -35,7 +35,7 @@ public class GatherOrderTest {
                 "UnlockSource",
                 "drop stock charging",
                 "TorchSource",
-                "placement preview",
+                "PlacementPreviewSource",
                 "PrivacySource",
                 "PromotedSource",
                 "ProgressSource",

@@ -12,7 +12,7 @@ import android.media.session.MediaController;
 import android.os.Looper;
 import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.model.IslandItem;
-import dev.android.dynamicisland.island.source.MediaRecordingTest;
+import dev.android.dynamicisland.island.source.media.MediaRecordingTest;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import java.util.ArrayList;
 import java.util.Collections;

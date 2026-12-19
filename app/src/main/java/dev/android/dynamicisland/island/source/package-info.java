@@ -1,4 +1,4 @@
 /**
- * Data sources. Each turns something on the device (a notification, a media session, a battery event, a privacy indicator) into {@code IslandItem}s.
+ * Island data sources and their responsibility-based implementation packages.
  */
 package dev.android.dynamicisland.island.source;

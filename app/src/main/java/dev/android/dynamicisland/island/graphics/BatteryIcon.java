@@ -1,5 +1,7 @@
 package dev.android.dynamicisland.island.graphics;
 
+import dev.android.dynamicisland.island.source.system.ChargingState;
+
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;

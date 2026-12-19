@@ -22,6 +22,7 @@ import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.graphics.ArtworkPalette;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
 import dev.android.dynamicisland.xposed.Refl;
@@ -41,13 +42,12 @@ import java.util.function.Function;
  * session that was active last, or a paused one for a while after it stopped. Keeps a memory of
  * each player's album art so the card does not flicker between tracks. Main thread only.
  */
-public final class MediaSource {
+public final class MediaSource extends IslandSource {
     /** How long the previous cover stays while a player has dropped it for a new track. */
     private static final long ART_GRACE_MS = 1500;
     /** At most this many custom playback actions (like, shuffle ...) are put on the card. */
     private static final int MAX_CUSTOM_ACTIONS = 2;
 
-    private final Context ctx;
     private final Handler main;
     private final Runnable onChange;
     private final MediaForegroundGate foregroundGate = new MediaForegroundGate();
@@ -109,10 +109,10 @@ public final class MediaSource {
     }
 
     public MediaSource(Context ctx, Handler main, Runnable onChange) {
-        this.ctx = ctx;
+        super(ctx);
         this.main = main;
         this.onChange = onChange;
-        this.assets = new AppAssets(ctx);
+        this.assets = new AppAssets(this.ctx);
     }
 
     public void start() {

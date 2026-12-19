@@ -6,6 +6,7 @@ import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.calls.CallSource;
 import dev.android.dynamicisland.island.source.calls.IncomingCallSource;
 import dev.android.dynamicisland.island.source.calls.WhatsAppCallClock;
+import dev.android.dynamicisland.island.source.SourceContext;
 import java.util.List;
 
 /** Owns active-call and incoming-call sources. */
@@ -13,7 +14,8 @@ final class CallSourceGroup {
     final IncomingCallSource incoming;
     final CallSource calls;
 
-    CallSourceGroup(Context context, Handler main, Runnable onChange, WhatsAppCallClock callClock) {
+    CallSourceGroup(SourceContext sourceContext, Handler main, Runnable onChange, WhatsAppCallClock callClock) {
+        Context context = sourceContext.applicationContext();
         incoming = new IncomingCallSource(context);
         calls = new CallSource(context, main, onChange, callClock);
     }

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.calls.WhatsAppCallClock;
+import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.island.source.media.CastSource;
 import dev.android.dynamicisland.island.source.notifications.PeekSource;
 import dev.android.dynamicisland.island.source.notifications.ProgressSource;
@@ -24,8 +25,9 @@ final class NotificationSourceGroup {
     final RuleSource rules;
     final PeekSource peeks;
 
-    NotificationSourceGroup(Context context, ClassLoader classLoader, Handler main, Runnable onChange,
+    NotificationSourceGroup(SourceContext sourceContext, ClassLoader classLoader, Handler main, Runnable onChange,
                             WhatsAppCallClock callClock, CastSource cast) {
+        Context context = sourceContext.applicationContext();
         ongoing = new OaSource(context, classLoader, callClock);
         progress = new ProgressSource(context, main, onChange);
         promoted = new PromotedSource(context, main, onChange);

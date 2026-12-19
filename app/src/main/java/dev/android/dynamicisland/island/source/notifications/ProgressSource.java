@@ -12,6 +12,7 @@ import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.graphics.Colors;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.island.rules.RuleStore;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import java.util.ArrayList;
@@ -28,7 +29,7 @@ import java.util.Set;
  * cards. One UI only promotes apps that opt in to "live notifications"; everything else with a
  * progress bar was invisible to the island.
  */
-public final class ProgressSource {
+public final class ProgressSource extends IslandSource {
     private static final String TASK_PREFIX = "task:";
     private static final int MAX_ITEMS = 4;
     private static final long NOTIFY_INTERVAL_MS = 500;
@@ -57,7 +58,8 @@ public final class ProgressSource {
     private Runnable onShownChanged = () -> { };
 
     public ProgressSource(Context ctx, Handler main, Runnable onChange) {
-        this.apps = new AppLook(ctx);
+        super(ctx);
+        this.apps = new AppLook(this.ctx);
         this.main = main;
         this.onChange = onChange;
     }

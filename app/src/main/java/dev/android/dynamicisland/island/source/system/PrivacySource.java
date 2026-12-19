@@ -12,6 +12,7 @@ import android.provider.Settings;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Refl;
 import dev.android.dynamicisland.xposed.XLog;
@@ -28,7 +29,7 @@ import java.util.Set;
  * "Camera / microphone / location in use" island: the stock status bar only shows an anonymous
  * dot, this tells which app is using which sensor and opens that app's permission page on tap.
  */
-public final class PrivacySource {
+public final class PrivacySource extends IslandSource {
     private static final long GRACE_MS = 1500;
     /** Navigation notes a fix about every second; hold the island over the gaps between fixes. */
     private static final long NOTED_HOLD_MS = 5000;
@@ -59,7 +60,6 @@ public final class PrivacySource {
         }
     }
 
-    private final Context ctx;
     private final Handler main;
     private final Runnable onChange;
     /** This source's own delayed refresh: sharing {@code onChange} would let another source cancel it. */
@@ -78,7 +78,7 @@ public final class PrivacySource {
     private String cachedSignature = "";
 
     public PrivacySource(Context ctx, Handler main, Runnable onChange) {
-        this.ctx = ctx;
+        super(ctx);
         this.main = main;
         this.onChange = onChange;
     }

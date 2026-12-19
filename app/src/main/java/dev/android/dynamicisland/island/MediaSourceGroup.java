@@ -3,6 +3,7 @@ package dev.android.dynamicisland.island;
 import android.content.Context;
 import android.os.Handler;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.island.source.media.CastSource;
 import dev.android.dynamicisland.island.source.media.MediaSource;
 import java.util.Collection;
@@ -15,7 +16,8 @@ final class MediaSourceGroup {
     final MediaSource playback;
     final CastSource cast;
 
-    MediaSourceGroup(Context context, Handler main, Runnable onChange) {
+    MediaSourceGroup(SourceContext sourceContext, Handler main, Runnable onChange) {
+        Context context = sourceContext.applicationContext();
         playback = new MediaSource(context, main, onChange);
         cast = new CastSource(context);
     }

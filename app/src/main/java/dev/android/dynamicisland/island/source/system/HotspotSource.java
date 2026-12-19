@@ -12,6 +12,7 @@ import android.text.format.Formatter;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Refl;
 import dev.android.dynamicisland.xposed.XLog;
@@ -27,7 +28,7 @@ import java.util.Set;
  * Optional hotspot card: while the hotspot is on, how many devices are connected, how much data went through it since
  * it was switched on, and for how long. Nothing is registered or read while the option is off.
  */
-public final class HotspotSource {
+public final class HotspotSource extends IslandSource {
     private static final String ACTION = "android.net.wifi.WIFI_AP_STATE_CHANGED";
     private static final int AP_ENABLED = 13;
     private static final int AP_DISABLED = 11;
@@ -36,7 +37,6 @@ public final class HotspotSource {
     /** Interface names of a hotspot on phones that cannot say which interface is tethered. */
     private static final String[] COMMON_INTERFACES = {"ap0", "swlan0", "softap0"};
 
-    private final Context ctx;
     private final Handler main;
     private final Runnable onChange;
     private boolean registered;
@@ -71,7 +71,7 @@ public final class HotspotSource {
     }
 
     HotspotSource(Context ctx, Handler main, Runnable onChange, java.util.function.Supplier<Set<String>> interfaceLookup) {
-        this.ctx = ctx;
+        super(ctx);
         this.main = main;
         this.onChange = onChange;
         this.interfaceLookup = interfaceLookup != null ? interfaceLookup : this::tetheredInterfaces;

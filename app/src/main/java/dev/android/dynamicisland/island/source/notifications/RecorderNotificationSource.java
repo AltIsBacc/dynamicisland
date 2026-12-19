@@ -12,6 +12,7 @@ import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.xposed.XLog;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import java.util.Collections;
@@ -25,13 +26,12 @@ import java.util.Set;
  * the recording through its chip model (so {@link CastSource} has nothing to show). Used only while no chip-based
  * recording card exists.
  */
-public final class RecorderNotificationSource {
+public final class RecorderNotificationSource extends IslandSource {
     private static final int RED = -50384;
     private static final int MAX_ACTIONS = 3;
     private static final String SMART_CAPTURE = "com.samsung.android.app.smartcapture";
 
     private final AppLook apps;
-    private final Context ctx;
     private volatile IslandItem item;
     private volatile Set<String> shownOriginals = Collections.emptySet();
     private final Runnable onChange;
@@ -58,8 +58,8 @@ public final class RecorderNotificationSource {
 
     RecorderNotificationSource(Context ctx, Runnable onChange, java.util.function.LongSupplier wallTime,
             java.util.function.LongSupplier elapsedTime) {
-        this.ctx = ctx;
-        this.apps = new AppLook(ctx);
+        super(ctx);
+        this.apps = new AppLook(this.ctx);
         this.onChange = onChange;
         this.wallTime = wallTime;
         this.elapsedTime = elapsedTime;

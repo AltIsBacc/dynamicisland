@@ -8,6 +8,7 @@ import android.os.SystemClock;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Diagnostics;
 import dev.android.dynamicisland.xposed.Refl;
@@ -21,7 +22,7 @@ import java.util.List;
  * and remember the monitor itself. When the keyguard goes away the card says the recent biometric, else what the
  * monitor still reports (a trusted device), and otherwise it was the PIN, pattern or password.
  */
-public final class UnlockSource {
+public final class UnlockSource extends IslandSource {
     public enum Method { FINGERPRINT, FACE, TRUSTED, PIN }
 
     /** The card lasts this long, plus the moment the island needs to come back after the unlock. */
@@ -33,7 +34,6 @@ public final class UnlockSource {
     private static volatile long biometricAt;
     private static volatile boolean biometricWasFace;
 
-    private final Context ctx;
     private final Handler main;
     private final Runnable onChange;
     private IslandItem card;
@@ -42,7 +42,7 @@ public final class UnlockSource {
     };
 
     public UnlockSource(Context ctx, Handler main, Runnable onChange) {
-        this.ctx = ctx;
+        super(ctx);
         this.main = main;
         this.onChange = onChange;
     }

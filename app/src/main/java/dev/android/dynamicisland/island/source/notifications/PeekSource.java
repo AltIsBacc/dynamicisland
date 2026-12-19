@@ -20,6 +20,7 @@ import dev.android.dynamicisland.island.source.shared.IconContrast;
 import dev.android.dynamicisland.island.graphics.Colors;
 import dev.android.dynamicisland.island.graphics.Glyphs;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
 import java.util.List;
@@ -28,14 +29,13 @@ import java.util.List;
  * A notification that would have popped up as a heads-up banner, shown as an island card instead:
  * sender and message with the app icon / avatar, its own buttons, tap to open.
  */
-public final class PeekSource {
+public final class PeekSource extends IslandSource {
     /** How long a verification-code card stays, and how long after the code was copied. */
     private static final long OTP_MS = 12000;
     private static final long OTP_COPIED_MS = 3500;
     /** At most this many of the notification's own buttons are shown. */
     private static final int MAX_ACTIONS = 2;
 
-    private final Context ctx;
     private final Handler main;
     private final Runnable onChange;
     /** This source's own delayed refresh: sharing {@code onChange} would let another source cancel it. */
@@ -48,7 +48,7 @@ public final class PeekSource {
     private IslandItem current;
 
     public PeekSource(Context ctx, Handler main, Runnable onChange) {
-        this.ctx = ctx;
+        super(ctx);
         this.main = main;
         this.onChange = onChange;
     }

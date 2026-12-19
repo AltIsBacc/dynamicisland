@@ -10,6 +10,7 @@ import android.os.SystemClock;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Refl;
 import dev.android.dynamicisland.xposed.Diagnostics;
@@ -31,7 +32,7 @@ import java.util.Set;
  * has one, which also remembers the level for the quick settings tile, and through
  * {@code CameraManager.turnOnTorchWithStrengthLevel} otherwise.
  */
-public final class TorchSource {
+public final class TorchSource extends IslandSource {
     private static final int YELLOW = 0xFFFFD60A;
     /** Beyond this many levels the slider is smooth instead of stepped. */
     private static final int MAX_STEPS = 10;
@@ -44,7 +45,6 @@ public final class TorchSource {
     /** Told when the card appears or goes, so the shade list is built again without the stock notification. */
     public volatile Runnable onShownChanged;
 
-    private final Context ctx;
     private final Handler main;
     private final Runnable onChange;
     private CameraManager cameras;
@@ -78,7 +78,7 @@ public final class TorchSource {
     void setOutput(Output output) { this.output = output; }
 
     public TorchSource(Context ctx, Handler main, Runnable onChange) {
-        this.ctx = ctx;
+        super(ctx);
         this.main = main;
         this.onChange = onChange;
     }

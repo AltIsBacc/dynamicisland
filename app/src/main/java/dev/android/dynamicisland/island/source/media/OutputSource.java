@@ -17,6 +17,7 @@ import android.media.RouteDiscoveryPreference;
 import android.os.Handler;
 import android.os.SystemClock;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.island.source.system.BluetoothIcon;
 import dev.android.dynamicisland.xposed.Refl;
 import dev.android.dynamicisland.xposed.XLog;
@@ -30,7 +31,7 @@ import java.util.function.Supplier;
  * with the battery of the Bluetooth device. The phone's own speaker is the default and is not
  * worth a label.
  */
-public final class OutputSource {
+public final class OutputSource extends IslandSource {
     /** The lookup result is reused for this long, unless an audio device change invalidates it. */
     private static final long MAX_AGE_MS = 10_000;
 
@@ -47,7 +48,6 @@ public final class OutputSource {
         }
     }
 
-    private final Context ctx;
     private final Handler main;
     private final Runnable onChanged;
     private final Supplier<Output> probe;
@@ -60,7 +60,7 @@ public final class OutputSource {
 
     /** @param probe replaces the system lookup (tests). */
     OutputSource(Context ctx, Handler main, Runnable onChanged, Supplier<Output> probe) {
-        this.ctx = ctx;
+        super(ctx);
         this.main = main;
         this.onChanged = onChanged;
         this.probe = probe;

@@ -12,6 +12,7 @@ import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.graphics.Colors;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.island.rules.RuleDictionary;
 import dev.android.dynamicisland.island.rules.RuleStore;
 import dev.android.dynamicisland.island.rules.Rx;
@@ -38,7 +39,7 @@ import java.util.regex.Matcher;
  * are left alone. A card of this source wins over a LiveBridge live copy and a progress card of the same
  * notification (see {@code ItemDedupe}). Updated on System UI's main thread.
  */
-public final class RuleSource {
+public final class RuleSource extends IslandSource {
     private static final int MAX_ITEMS = 3;
     /** How long a card stays after its notification was posted: while the process runs, and once it is done. */
     private static final long DEFAULT_TTL_MIN = 180;
@@ -83,7 +84,8 @@ public final class RuleSource {
     private final Map<String, Long> endedAt = new HashMap<>();
 
     public RuleSource(Context ctx, Handler main, Runnable onChange) {
-        this.apps = new AppLook(ctx);
+        super(ctx);
+        this.apps = new AppLook(this.ctx);
         this.main = main;
         this.onChange = onChange;
         this.expiryTick = () -> onChange.run();

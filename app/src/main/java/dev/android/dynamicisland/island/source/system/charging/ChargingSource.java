@@ -13,14 +13,14 @@ import android.provider.Settings;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.BatteryIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
 import java.util.List;
 import java.util.Locale;
 
 /** Optional live charging card. No listeners, fuel-gauge reads or timer exist while it is disabled. */
-public final class ChargingSource {
-    private final Context ctx;
+public final class ChargingSource extends IslandSource {
     private final Handler main;
     private final Runnable onChange;
     private boolean enabled, statistics, registered, interactive;
@@ -36,7 +36,7 @@ public final class ChargingSource {
     private long lastSaved;
 
     public ChargingSource(Context ctx, Handler main, Runnable onChange) {
-        this.ctx = ctx;
+        super(ctx);
         this.main = main;
         this.onChange = onChange;
     }

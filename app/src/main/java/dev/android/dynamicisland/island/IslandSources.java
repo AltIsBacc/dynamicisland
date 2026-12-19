@@ -6,6 +6,7 @@ import android.os.SystemClock;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
 import dev.android.dynamicisland.island.source.calls.WhatsAppCallClock;
+import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.hooks.HideDuplicated;
 import java.util.ArrayList;
@@ -33,6 +34,7 @@ final class IslandSources {
     private final Context ctx;
     private final Handler main;
     private final Runnable onChange;
+    private final SourceContext sourceContext;
     final NotificationSourceGroup notifications;
     final MediaSourceGroup media;
     final SystemSourceGroup system;
@@ -43,13 +45,14 @@ final class IslandSources {
         this.ctx = ctx;
         this.main = main;
         this.onChange = onChange;
+        sourceContext = new SourceContext(ctx);
         WhatsAppCallClock callClock = new WhatsAppCallClock();
-        media = new MediaSourceGroup(ctx, main, onChange);
-        notifications = new NotificationSourceGroup(ctx, classLoader, main, onChange, callClock, media.cast);
+        media = new MediaSourceGroup(sourceContext, main, onChange);
+        notifications = new NotificationSourceGroup(sourceContext, classLoader, main, onChange, callClock, media.cast);
         media.setRecordingFilter(notifications.ongoing::isVoiceRecording);
-        foregroundApp = new ForegroundApp(ctx, notifications.ongoing::foregroundPackage);
-        system = new SystemSourceGroup(ctx, main, onChange);
-        calls = new CallSourceGroup(ctx, main, onChange, callClock);
+        foregroundApp = new ForegroundApp(sourceContext.applicationContext(), notifications.ongoing::foregroundPackage);
+        system = new SystemSourceGroup(sourceContext, main, onChange);
+        calls = new CallSourceGroup(sourceContext, main, onChange, callClock);
     }
 
     /** Starts listeners; failures remain isolated to the same groups as before. */

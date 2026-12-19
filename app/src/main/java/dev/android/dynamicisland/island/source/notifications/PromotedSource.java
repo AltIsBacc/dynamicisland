@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.graphics.Colors;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Refl;
 import java.util.ArrayList;
@@ -27,7 +28,7 @@ import java.util.Set;
  * Android 16 "live" (promoted ongoing) notifications as island cards, for System UI builds that have no Samsung
  * ongoing-activity list: the stock status bar chip for them is taken out, the island replaces it.
  */
-public final class PromotedSource {
+public final class PromotedSource extends IslandSource {
     private final ChronometerClock chronometers = new ChronometerClock();
     private static final String PREFIX = "live:";
     private static final int MAX_ITEMS = 3;
@@ -48,7 +49,8 @@ public final class PromotedSource {
     private Runnable onShownChanged = () -> { };
 
     public PromotedSource(Context ctx, Handler main, Runnable onChange) {
-        this.apps = new AppLook(ctx);
+        super(ctx);
+        this.apps = new AppLook(this.ctx);
         this.onChange = onChange;
     }
 

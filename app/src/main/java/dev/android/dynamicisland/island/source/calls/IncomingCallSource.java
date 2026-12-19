@@ -17,6 +17,7 @@ import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.Colors;
 import dev.android.dynamicisland.island.graphics.Glyphs;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
 import java.util.LinkedHashMap;
@@ -25,12 +26,11 @@ import java.util.Map;
 import java.util.Set;
 
 /** Ringing calls are read from notifications: Samsung's ongoing-call controller deliberately excludes them. */
-public final class IncomingCallSource {
-    private final Context context;
+public final class IncomingCallSource extends IslandSource {
     private final AppLook apps;
     private final Map<String, IslandItem> items = new LinkedHashMap<>();
 
-    public IncomingCallSource(Context context) { this.context = context; apps = new AppLook(context); }
+    public IncomingCallSource(Context context) { super(context); apps = new AppLook(ctx); }
 
     public boolean update(List<StatusBarNotification> notifications) {
         boolean hadCalls = !items.isEmpty();
@@ -109,22 +109,22 @@ public final class IncomingCallSource {
         CharSequence title = person == null ? null : person.getName();
         if (title == null || title.length() == 0) title = notification.extras.getCharSequence(Notification.EXTRA_TITLE);
         item.title = title == null ? item.appName : title.toString();
-        item.subtitle = IslandText.get(context, "island_incoming_call");
+        item.subtitle = IslandText.get(ctx, "island_incoming_call");
         item.trailing = IslandItem.Trailing.TEXT; item.trailingText = item.subtitle;
         item.icon = apps.icon(item.packageName); item.iconIsImage = true;
         Drawable photo = null;
         Icon icon = person != null && person.getIcon() != null ? person.getIcon() : notification.getLargeIcon();
-        try { if (icon != null) photo = icon.loadDrawable(context); }
+        try { if (icon != null) photo = icon.loadDrawable(ctx); }
         catch (RuntimeException error) { XLog.once("incoming caller picture", error); }
         item.cardImage = photo == null ? item.icon : photo; item.cardImageIsImage = true; item.cardImageRound = photo != null;
         PendingIntent accept = answer, reject = decline;
         if (accept != null || telecomAllowed) {
-            IslandItem.Action action = new IslandItem.Action(IslandText.get(context, "island_answer_call"), null, null,
+            IslandItem.Action action = new IslandItem.Action(IslandText.get(ctx, "island_answer_call"), null, null,
                     () -> act(accept, true), false);
             action.glyph = Glyphs.ANSWER; action.affirmative = true; item.actions.add(action);
         }
         if (reject != null || telecomAllowed) {
-            IslandItem.Action action = new IslandItem.Action(IslandText.get(context, "island_decline_call"), null, null,
+            IslandItem.Action action = new IslandItem.Action(IslandText.get(ctx, "island_decline_call"), null, null,
                     () -> act(reject, false), true);
             action.glyph = Glyphs.HANGUP; item.actions.add(action);
         }
@@ -137,10 +137,10 @@ public final class IncomingCallSource {
     @android.annotation.SuppressLint("MissingPermission")
     private boolean ringing() {
         try {
-            TelephonyManager phone = context.getSystemService(TelephonyManager.class);
+            TelephonyManager phone = ctx.getSystemService(TelephonyManager.class);
             if (phone != null && phone.getCallState() == TelephonyManager.CALL_STATE_RINGING) return true;
         } catch (RuntimeException ignored) { }
-        AudioManager audio = context.getSystemService(AudioManager.class);
+        AudioManager audio = ctx.getSystemService(AudioManager.class);
         return audio != null && audio.getMode() == AudioManager.MODE_RINGTONE;
     }
 
@@ -150,9 +150,9 @@ public final class IncomingCallSource {
             if (intent != null) {
                 android.app.ActivityOptions options = android.app.ActivityOptions.makeBasic();
                 options.setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
-                intent.send(context, 0, null, null, null, null, options.toBundle());
+                intent.send(ctx, 0, null, null, null, null, options.toBundle());
             } else {
-                TelecomManager telecom = context.getSystemService(TelecomManager.class);
+                TelecomManager telecom = ctx.getSystemService(TelecomManager.class);
                 if (telecom != null) { if (answer) telecom.acceptRingingCall(); else telecom.endCall(); }
             }
         } catch (PendingIntent.CanceledException | RuntimeException error) { XLog.once("incoming call action", error); }

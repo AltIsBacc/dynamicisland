@@ -2,6 +2,7 @@ package dev.android.dynamicisland.island.source.notifications.ongoing;
 
 import dev.android.dynamicisland.island.source.calls.CallCardBuilder;
 import dev.android.dynamicisland.island.source.calls.WhatsAppCallClock;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.island.source.shared.ActionWords;
 import dev.android.dynamicisland.island.source.shared.ChronometerClock;
 import dev.android.dynamicisland.island.source.shared.IconLoader;
@@ -28,7 +29,7 @@ import java.util.Set;
  * {@link OaCardBuilder} (data to item), {@link ProgressBinder}, {@link OaViews}, {@link IconLoader},
  * {@link ActionWords} and {@link CallCardBuilder}. Used by the island controller on the main thread only.
  */
-public final class OaSource {
+public final class OaSource extends IslandSource {
     /** Delay before refreshing after a speaker toggle, so the audio route has settled. */
     private static final long SPEAKER_REFRESH_DELAY_MS = 500;
 
@@ -71,11 +72,12 @@ public final class OaSource {
     }
 
     public OaSource(Context ctx, ClassLoader cl, WhatsAppCallClock callClock) {
+        super(ctx);
         reader = new OaReader(cl);
-        IconLoader icons = new IconLoader(ctx);
+        IconLoader icons = new IconLoader(this.ctx);
         progress = new ProgressBinder(icons);
-        cards = new OaCardBuilder(icons, new OaViews(ctx), progress);
-        calls = new CallCardBuilder(ctx, icons, reader, this::refreshSoon, callClock);
+        cards = new OaCardBuilder(icons, new OaViews(this.ctx), progress);
+        calls = new CallCardBuilder(this.ctx, icons, reader, this::refreshSoon, callClock);
     }
 
     /** The notifications that are posted now; any thread. */

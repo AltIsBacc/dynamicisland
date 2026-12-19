@@ -7,6 +7,7 @@ import android.os.SystemClock;
 import android.view.View;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Refl;
 import java.time.Duration;
@@ -19,7 +20,7 @@ import java.util.Locale;
  * screen-record / cast status bar controller ({@code screenRecord}, {@code shareToApp},
  * {@code castToOtherDevice}). Only the {@code Active} states of those models are shown.
  */
-public final class CastSource {
+public final class CastSource extends IslandSource {
     private final ChronometerClock chronometers = new ChronometerClock();
     private static final int BLUE = 0xFF0A84FF;
     private static final int RED = -50384;
@@ -45,9 +46,8 @@ public final class CastSource {
         }
     }
 
-    private final Context ctx;
 
-    public CastSource(Context ctx) { this.ctx = ctx; }
+    public CastSource(Context ctx) { super(ctx); }
 
     /** Snapshot lifecycle changes now, even when UI refresh requests are later coalesced. */
     public synchronized void onBundle(Object b) {

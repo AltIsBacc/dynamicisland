@@ -3,6 +3,7 @@ package dev.android.dynamicisland.island;
 import android.content.Context;
 import android.os.Handler;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.SourceContext;
 import dev.android.dynamicisland.island.source.media.HeadsetSource;
 import dev.android.dynamicisland.island.source.system.EventSource;
 import dev.android.dynamicisland.island.source.system.HotspotSource;
@@ -23,7 +24,8 @@ final class SystemSourceGroup {
     final TorchSource torch;
     final PrivacySource privacy;
 
-    SystemSourceGroup(Context context, Handler main, Runnable onChange) {
+    SystemSourceGroup(SourceContext sourceContext, Handler main, Runnable onChange) {
+        Context context = sourceContext.applicationContext();
         events = new EventSource(context, main, onChange);
         charging = new ChargingSource(context, main, onChange);
         headset = new HeadsetSource(context, main, onChange);

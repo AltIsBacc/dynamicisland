@@ -9,6 +9,7 @@ import android.os.SystemClock;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
 import java.util.LinkedHashMap;
@@ -16,8 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Optional analogue/USB headset announcements, driven by device changes rather than repeated broadcasts. */
-public final class HeadsetSource {
-    private final Context ctx;
+public final class HeadsetSource extends IslandSource {
     private final Handler main;
     private final Runnable onChange;
     private AudioManager audio;
@@ -36,7 +36,7 @@ public final class HeadsetSource {
     };
 
     public HeadsetSource(Context ctx, Handler main, Runnable onChange) {
-        this.ctx = ctx;
+        super(ctx);
         this.main = main;
         this.onChange = onChange;
     }

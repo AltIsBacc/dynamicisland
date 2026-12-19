@@ -18,6 +18,7 @@ import android.provider.Settings;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.island.source.system.charging.ChargingState;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Refl;
@@ -38,7 +39,7 @@ import java.util.function.Function;
  * plugging in the charger, low battery, ringer mode changes and Bluetooth audio devices connecting.
  * Each event lives for a few seconds and then disappears on its own.
  */
-public final class EventSource {
+public final class EventSource extends IslandSource {
     static final String BT_BATTERY_ACTION = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED";
     static final String BT_BATTERY_EXTRA = "android.bluetooth.device.extra.BATTERY_LEVEL";
 
@@ -64,7 +65,6 @@ public final class EventSource {
     private static final int HOTSPOT_ENABLED = 13;
     private static final int HOTSPOT_DISABLED = 11;
 
-    private final Context ctx;
     private final Handler main;
     private final Runnable onChange;
     /** This source's own delayed refresh: sharing {@code onChange} would let another source cancel it. */
@@ -103,7 +103,7 @@ public final class EventSource {
     }
 
     EventSource(Context ctx, Handler main, Runnable onChange, Function<BluetoothDevice, Set<String>> bluetoothIdentity) {
-        this.ctx = ctx;
+        super(ctx);
         this.main = main;
         this.onChange = onChange;
         this.bluetoothIdentity = bluetoothIdentity;

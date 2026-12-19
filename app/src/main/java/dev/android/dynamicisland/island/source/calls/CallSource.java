@@ -15,6 +15,7 @@ import dev.android.dynamicisland.island.source.shared.IconContrast;
 import dev.android.dynamicisland.island.source.notifications.NotificationText;
 import dev.android.dynamicisland.island.graphics.Glyphs;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.source.IslandSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
 import java.util.ArrayList;
@@ -28,11 +29,10 @@ import java.util.Map;
  * Calls the system call chip does not know about: voice chat and VoIP apps that keep an ongoing
  * "in call" notification. They get the same call card (caller, running time, end button).
  */
-public final class CallSource {
+public final class CallSource extends IslandSource {
     private final ChronometerClock chronometers = new ChronometerClock();
     private static final int CALL_GREEN = 0xFF30D158;
 
-    private final Context ctx;
     private final Handler main;
     private final Runnable onChange;
     private final WhatsAppCallClock callClock;
@@ -48,7 +48,7 @@ public final class CallSource {
     }
 
     public CallSource(Context ctx, Handler main, Runnable onChange, WhatsAppCallClock callClock) {
-        this.ctx = ctx;
+        super(ctx);
         this.main = main;
         this.onChange = onChange;
         this.callClock = callClock;

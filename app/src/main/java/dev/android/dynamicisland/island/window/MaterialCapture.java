@@ -64,7 +64,7 @@ final class MaterialCapture {
     /** After this many captures in a row that found the backdrop unchanged, the buffers are let go. */
     private static final int IDLE_CAPTURES_BEFORE_RELEASE=8;
     /** What the buffers saved, for the diagnostics report (read on the main thread, written by the worker). */
-    private static volatile long freshBytes,reusedBytes,filterCount;
+    private static volatile long freshBytes,reusedBytes,workspaceBytes,filterCount;
 
     MaterialCapture(View host,Consumer<MaterialFrame> receiver) {
         this.host=host;this.receiver=receiver;
@@ -169,7 +169,8 @@ final class MaterialCapture {
                     Bitmap texture=Bitmap.createBitmap(filtered.argb(argbBuffer),w,h,Bitmap.Config.ARGB_8888);texture.setHasAlpha(false);
                     result=new MaterialFrame(texture,filtered,crop,displayWidth);
                     spareScan=lastPixels;lastFrame=result;lastPixels=pixels;lastBounds=new Rect(crop);
-                    freshBytes=scratch.freshBytes();reusedBytes=scratch.reusedBytes();filterCount=scratch.filters();
+                    freshBytes=scratch.freshBytes();reusedBytes=scratch.reusedBytes();
+                    workspaceBytes=scratch.workspaceBytesAllocated();filterCount=scratch.filters();
                 }
             }
         }catch(Throwable t){error=t;}
@@ -204,8 +205,9 @@ final class MaterialCapture {
     static String bufferStats() {
         long total=freshBytes+reusedBytes;
         if(filterCount==0)return "no backdrop filtered yet";
-        return filterCount+" filters, "+(freshBytes>>20)+" MB of arrays allocated, "+(reusedBytes>>20)+" MB reused ("
-                +(total==0?0:100*reusedBytes/total)+"%)";
+        return filterCount+" filters, "+(freshBytes>>20)+" MB of pixel arrays allocated, "+(reusedBytes>>20)
+                +" MB reused ("+(total==0?0:100*reusedBytes/total)+"%), "
+                +(workspaceBytes>>20)+" MB lifetime lookup-table allocations";
     }
     /** The capture scale for a crop: 420 px wide at most, and at most 480 rows so a full-display crop stays cheap. */
     static float sampleScale(int width,int height) {

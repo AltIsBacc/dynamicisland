@@ -38,7 +38,6 @@ public final class HotspotSource extends IslandSource {
     private static final String[] COMMON_INTERFACES = {"ap0", "swlan0", "softap0"};
 
     private final Handler main;
-    private final Runnable onChange;
     private boolean registered;
     private boolean on;
     private long startedAt;
@@ -57,7 +56,7 @@ public final class HotspotSource extends IslandSource {
         @Override public void run() {
             if (!on) return;
             sample();
-            onChange.run();
+            notifyUpdated();
             main.postDelayed(this, ModuleSettings.lowPerformance() ? REFRESH_LOW_PERFORMANCE_MS : REFRESH_MS);
         }
     };
@@ -66,15 +65,26 @@ public final class HotspotSource extends IslandSource {
     private final java.util.function.Supplier<Set<String>> interfaceLookup;
     private Set<String> interfaces = new HashSet<>();
 
-    public HotspotSource(Context ctx, Handler main, Runnable onChange) {
-        this(ctx, main, onChange, null);
+    public HotspotSource(Context ctx, Handler main) {
+        this(ctx, main, (java.util.function.Supplier<Set<String>>) null);
     }
 
-    HotspotSource(Context ctx, Handler main, Runnable onChange, java.util.function.Supplier<Set<String>> interfaceLookup) {
+    HotspotSource(Context ctx, Handler main, java.util.function.Supplier<Set<String>> interfaceLookup) {
         super(ctx);
         this.main = main;
-        this.onChange = onChange;
         this.interfaceLookup = interfaceLookup != null ? interfaceLookup : this::tetheredInterfaces;
+    }
+
+    @Deprecated
+    public HotspotSource(Context ctx, Handler main, Runnable onChange) {
+        this(ctx, main);
+        attachSink(s -> onChange.run());
+    }
+
+    @Deprecated
+    HotspotSource(Context ctx, Handler main, Runnable onChange, java.util.function.Supplier<Set<String>> interfaceLookup) {
+        this(ctx, main, interfaceLookup);
+        attachSink(s -> onChange.run());
     }
 
     /** Called at start-up and whenever the settings reload. */
@@ -110,14 +120,14 @@ public final class HotspotSource extends IslandSource {
         sample();
         main.removeCallbacks(refresh);
         main.postDelayed(refresh, REFRESH_MS);
-        onChange.run();
+        notifyUpdated();
     }
 
     private void end() {
         if (!on) return;
         on = false;
         main.removeCallbacks(refresh);
-        onChange.run();
+        notifyUpdated();
     }
 
     private void sample() {

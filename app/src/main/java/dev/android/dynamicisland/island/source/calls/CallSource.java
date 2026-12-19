@@ -34,7 +34,6 @@ public final class CallSource extends IslandSource {
     private static final int CALL_GREEN = 0xFF30D158;
 
     private final Handler main;
-    private final Runnable onChange;
     private final WhatsAppCallClock callClock;
     private final Map<String, IslandItem> items = new LinkedHashMap<>();
     private final Map<String, Long> starts = new HashMap<>();
@@ -43,15 +42,26 @@ public final class CallSource extends IslandSource {
     private final Map<String, Drawable.ConstantState> appIcons = new HashMap<>();
     private final Map<String, Object[]> avatars = new HashMap<>(); // key -> {large Icon, readable Drawable, Boolean personal}
 
-    public CallSource(Context ctx, Handler main, Runnable onChange) {
-        this(ctx, main, onChange, new WhatsAppCallClock());
+    public CallSource(Context ctx, Handler main) {
+        this(ctx, main, new WhatsAppCallClock());
     }
 
-    public CallSource(Context ctx, Handler main, Runnable onChange, WhatsAppCallClock callClock) {
+    public CallSource(Context ctx, Handler main, WhatsAppCallClock callClock) {
         super(ctx);
         this.main = main;
-        this.onChange = onChange;
         this.callClock = callClock;
+    }
+
+    @Deprecated
+    public CallSource(Context ctx, Handler main, Runnable onChange) {
+        this(ctx, main);
+        attachSink(s -> onChange.run());
+    }
+
+    @Deprecated
+    public CallSource(Context ctx, Handler main, Runnable onChange, WhatsAppCallClock callClock) {
+        this(ctx, main, callClock);
+        attachSink(s -> onChange.run());
     }
 
     /** Called on System UI's main thread every time the notification list was rebuilt. */
@@ -84,7 +94,7 @@ public final class CallSource extends IslandSource {
         }
         items.clear();
         items.putAll(fresh);
-        main.post(onChange);
+        main.post(this::notifyUpdated);
     }
 
     /** The notification keys of the given call cards, without the {@code callx:} prefix. */

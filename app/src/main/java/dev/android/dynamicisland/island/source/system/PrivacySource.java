@@ -61,7 +61,6 @@ public final class PrivacySource extends IslandSource {
     }
 
     private final Handler main;
-    private final Runnable onChange;
     /** This source's own delayed refresh: sharing {@code onChange} would let another source cancel it. */
     private final Runnable tick = new Runnable() {
         @Override
@@ -69,7 +68,7 @@ public final class PrivacySource extends IslandSource {
             long now = SystemClock.uptimeMillis();
             uses.values().removeIf(use -> !use.active && now - use.lastActive >= hold(use));
             scheduleExpiry();
-            onChange.run();
+            notifyUpdated();
         }
     };
     private final Map<String, Use> uses = new HashMap<>();
@@ -77,10 +76,15 @@ public final class PrivacySource extends IslandSource {
     private IslandItem cached;
     private String cachedSignature = "";
 
-    public PrivacySource(Context ctx, Handler main, Runnable onChange) {
+    public PrivacySource(Context ctx, Handler main) {
         super(ctx);
         this.main = main;
-        this.onChange = onChange;
+    }
+
+    @Deprecated
+    public PrivacySource(Context ctx, Handler main, Runnable onChange) {
+        this(ctx, main);
+        attachSink(s -> onChange.run());
     }
 
     public void start() {
@@ -146,7 +150,7 @@ public final class PrivacySource extends IslandSource {
         use.lastActive = SystemClock.uptimeMillis();
         scheduleExpiry();
         if (fresh) {
-            onChange.run();
+            notifyUpdated();
         }
     }
 
@@ -167,7 +171,7 @@ public final class PrivacySource extends IslandSource {
         use.active = active;
         use.lastActive = SystemClock.uptimeMillis();
         scheduleExpiry();
-        onChange.run();
+        notifyUpdated();
     }
 
     private static long hold(Use use) { return use.noted ? NOTED_HOLD_MS : GRACE_MS; }

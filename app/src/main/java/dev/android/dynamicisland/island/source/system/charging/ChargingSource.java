@@ -23,7 +23,6 @@ import java.util.Locale;
 /** Optional live charging card. No listeners, fuel-gauge reads or timer exist while it is disabled. */
 public final class ChargingSource extends IslandSource {
     private final Handler main;
-    private final Runnable onChange;
     private boolean enabled, statistics, registered, interactive;
     private int plug, status, level = -1;
     /** A {@link ChargingState} value from the latest battery broadcast. */
@@ -36,17 +35,22 @@ public final class ChargingSource extends IslandSource {
     private SharedPreferences store;
     private long lastSaved;
 
-    public ChargingSource(Context ctx, Handler main, Runnable onChange) {
+    public ChargingSource(Context ctx, Handler main) {
         super(ctx);
         this.main = main;
-        this.onChange = onChange;
+    }
+
+    @Deprecated
+    public ChargingSource(Context ctx, Handler main, Runnable onChange) {
+        this(ctx, main);
+        attachSink(s -> onChange.run());
     }
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!enabled || plug == 0 || !interactive) return;
             sample();
-            onChange.run();
+            notifyUpdated();
             schedule();
         }
     };
@@ -60,7 +64,7 @@ public final class ChargingSource extends IslandSource {
                 sample();
                 save(true);
                 schedule();
-                onChange.run();
+                notifyUpdated();
             }
         }
     };
@@ -125,7 +129,7 @@ public final class ChargingSource extends IslandSource {
         } else sample();
         if (before != plug) save(true);
         schedule();
-        onChange.run();
+        notifyUpdated();
     }
 
     private void sample() {

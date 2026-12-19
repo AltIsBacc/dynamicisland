@@ -44,19 +44,29 @@ public final class PromotedSource extends IslandSource {
     private static volatile boolean enabled;
 
     private final AppLook apps;
-    private final Runnable onChange;
     private final Map<String, IslandItem> items = new LinkedHashMap<>();
     private volatile Set<String> shownOriginals = Collections.emptySet();
     private Runnable onShownChanged = () -> { };
 
-    public PromotedSource(Context ctx, Handler main, Runnable onChange) {
-        this(new SourceContext(ctx), main, onChange);
+    public PromotedSource(Context ctx, Handler main) {
+        this(new SourceContext(ctx), main);
     }
 
-    public PromotedSource(SourceContext sourceContext, Handler main, Runnable onChange) {
+    public PromotedSource(SourceContext sourceContext, Handler main) {
         super(sourceContext);
         this.apps = new AppLook(this.ctx);
-        this.onChange = onChange;
+    }
+
+    @Deprecated
+    public PromotedSource(Context ctx, Handler main, Runnable onChange) {
+        this(new SourceContext(ctx), main);
+        attachSink(s -> onChange.run());
+    }
+
+    @Deprecated
+    public PromotedSource(SourceContext sourceContext, Handler main, Runnable onChange) {
+        this(sourceContext, main);
+        attachSink(s -> onChange.run());
     }
 
     public static void setEnabled(boolean on) {
@@ -117,7 +127,7 @@ public final class PromotedSource extends IslandSource {
         if (changed) {
             items.clear();
             items.putAll(fresh);
-            onChange.run();
+            notifyUpdated();
         }
     }
 

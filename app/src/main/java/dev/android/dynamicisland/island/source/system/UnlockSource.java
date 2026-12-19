@@ -35,16 +35,20 @@ public final class UnlockSource extends IslandSource {
     private static volatile boolean biometricWasFace;
 
     private final Handler main;
-    private final Runnable onChange;
     private IslandItem card;
     private final Runnable expire = new Runnable() {
-        @Override public void run() { card = null; onChange.run(); }
+        @Override public void run() { card = null; notifyUpdated(); }
     };
 
-    public UnlockSource(Context ctx, Handler main, Runnable onChange) {
+    public UnlockSource(Context ctx, Handler main) {
         super(ctx);
         this.main = main;
-        this.onChange = onChange;
+    }
+
+    @Deprecated
+    public UnlockSource(Context ctx, Handler main, Runnable onChange) {
+        this(ctx, main);
+        attachSink(s -> onChange.run());
     }
 
     /** Called by the hook on {@code KeyguardUpdateMonitor}: the instance System UI keeps the unlock state in. */
@@ -148,7 +152,7 @@ public final class UnlockSource extends IslandSource {
         card = item;
         main.removeCallbacks(expire);
         main.postDelayed(expire, REVEAL_SLACK_MS + shown);
-        onChange.run();
+        notifyUpdated();
     }
 
     static String labelKey(Method method) {

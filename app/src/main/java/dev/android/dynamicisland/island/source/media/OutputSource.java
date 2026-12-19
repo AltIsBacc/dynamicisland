@@ -49,21 +49,31 @@ public final class OutputSource extends IslandSource {
     }
 
     private final Handler main;
-    private final Runnable onChanged;
     private final Supplier<Output> probe;
     private Output cached;
     private long cachedAt = -MAX_AGE_MS;
 
+    OutputSource(Context ctx, Handler main) {
+        this(ctx, main, (Supplier<Output>) null);
+    }
+
+    @Deprecated
     OutputSource(Context ctx, Handler main, Runnable onChanged) {
-        this(ctx, main, onChanged, null);
+        this(ctx, main);
+        attachSink(s -> onChanged.run());
     }
 
     /** @param probe replaces the system lookup (tests). */
-    OutputSource(Context ctx, Handler main, Runnable onChanged, Supplier<Output> probe) {
+    OutputSource(Context ctx, Handler main, Supplier<Output> probe) {
         super(ctx);
         this.main = main;
-        this.onChanged = onChanged;
         this.probe = probe;
+    }
+
+    @Deprecated
+    OutputSource(Context ctx, Handler main, Runnable onChanged, Supplier<Output> probe) {
+        this(ctx, main, probe);
+        attachSink(s -> onChanged.run());
     }
 
     /** Starts watching audio devices and media routes so {@link #current()} stays fresh. */
@@ -111,7 +121,7 @@ public final class OutputSource extends IslandSource {
 
     private void invalidate() {
         cachedAt = -MAX_AGE_MS;
-        onChanged.run();
+        notifyUpdated();
     }
 
     /** The active non-default output, or null for the phone's own speaker / when unknown. */

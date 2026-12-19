@@ -42,13 +42,12 @@ public final class ProgressSource extends IslandSource {
 
     private final AppLook apps;
     private final Handler main;
-    private final Runnable onChange;
     /** This source's own delayed refresh: sharing {@code onChange} would let another source cancel it. */
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
             lastNotify = SystemClock.uptimeMillis();
-            onChange.run();
+            notifyUpdated();
         }
     };
     private final Map<String, IslandItem> items = new LinkedHashMap<>();
@@ -58,15 +57,26 @@ public final class ProgressSource extends IslandSource {
     /** Asked to rebuild the shade list when {@link #shownOriginals} changed. */
     private Runnable onShownChanged = () -> { };
 
-    public ProgressSource(Context ctx, Handler main, Runnable onChange) {
-        this(new SourceContext(ctx), main, onChange);
+    public ProgressSource(Context ctx, Handler main) {
+        this(new SourceContext(ctx), main);
     }
 
-    public ProgressSource(SourceContext sourceContext, Handler main, Runnable onChange) {
+    public ProgressSource(SourceContext sourceContext, Handler main) {
         super(sourceContext);
         this.apps = new AppLook(this.ctx);
         this.main = main;
-        this.onChange = onChange;
+    }
+
+    @Deprecated
+    public ProgressSource(Context ctx, Handler main, Runnable onChange) {
+        this(new SourceContext(ctx), main);
+        attachSink(s -> onChange.run());
+    }
+
+    @Deprecated
+    public ProgressSource(SourceContext sourceContext, Handler main, Runnable onChange) {
+        this(sourceContext, main);
+        attachSink(s -> onChange.run());
     }
 
     /** Called on System UI's main thread every time the notification list was rebuilt. At most one card per app. */
@@ -123,7 +133,7 @@ public final class ProgressSource extends IslandSource {
         main.removeCallbacks(tick);
         if (wait <= 0) {
             lastNotify = now;
-            onChange.run();
+            notifyUpdated();
         } else {
             main.postDelayed(tick, wait);
         }

@@ -36,10 +36,9 @@ public final class OaSource extends IslandSource {
 
     /** System UI's ongoing-call controller, set by the hooks once it exists. */
     public Object callController;
-    /** Run on the main thread when the call card changed without a notification update (speaker route). */
-    public Runnable onChanged;
 
     private final Handler main = new dev.android.dynamicisland.xposed.GuardedHandler(Looper.getMainLooper());
+    private final Runnable notifyTick = this::notifyUpdated;
     private final OaReader reader;
     private final ProgressBinder progress;
     private final OaCardBuilder cards;
@@ -343,9 +342,7 @@ public final class OaSource extends IslandSource {
     }
 
     private void refreshSoon() {
-        if (onChanged != null) {
-            main.postDelayed(onChanged, SPEAKER_REFRESH_DELAY_MS);
-        }
+        main.postDelayed(notifyTick, SPEAKER_REFRESH_DELAY_MS);
     }
 
     /** True when the button title marks it as ending or cancelling something. */

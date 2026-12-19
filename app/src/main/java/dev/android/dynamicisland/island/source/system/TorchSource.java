@@ -46,7 +46,6 @@ public final class TorchSource extends IslandSource {
     public volatile Runnable onShownChanged;
 
     private final Handler main;
-    private final Runnable onChange;
     private CameraManager cameras;
     /** The camera whose torch the card shows and controls: the one that was switched on last. */
     private String cameraId;
@@ -77,10 +76,15 @@ public final class TorchSource extends IslandSource {
     private Output output;
     void setOutput(Output output) { this.output = output; }
 
-    public TorchSource(Context ctx, Handler main, Runnable onChange) {
+    public TorchSource(Context ctx, Handler main) {
         super(ctx);
         this.main = main;
-        this.onChange = onChange;
+    }
+
+    @Deprecated
+    public TorchSource(Context ctx, Handler main, Runnable onChange) {
+        this(ctx, main);
+        attachSink(s -> onChange.run());
     }
 
     /**
@@ -275,7 +279,7 @@ public final class TorchSource extends IslandSource {
         }
         boolean wasOn = on;
         onMode(!enabled.isEmpty());
-        if (cameraChanged && wasOn == on && on) onChange.run();
+        if (cameraChanged && wasOn == on && on) notifyUpdated();
     }
 
     private void onMode(boolean enabled) {
@@ -283,7 +287,7 @@ public final class TorchSource extends IslandSource {
             if (!enabled && ramping && !rampToOn) {
                 cancelPowerRamp();
                 keepOffControls();
-                onChange.run();
+                notifyUpdated();
             }
             return;
         }
@@ -312,7 +316,7 @@ public final class TorchSource extends IslandSource {
             }
             if (!ramping) preferredLevel=level;
         }
-        onChange.run();
+        notifyUpdated();
     }
 
     private void onLevel(int newLevel) {
@@ -321,7 +325,7 @@ public final class TorchSource extends IslandSource {
         if (clamped != level) {
             level = clamped;
             if (on) {
-                onChange.run();
+                notifyUpdated();
             }
         }
     }
@@ -400,7 +404,7 @@ public final class TorchSource extends IslandSource {
             write(true, wanted);
             level = wanted;
             preferredLevel = wanted;
-            onChange.run(); // the card's texts and the pill follow now, not when the camera reports the new level
+            notifyUpdated(); // the card's texts and the pill follow now, not when the camera reports the new level
         } catch (Throwable t) {
             XLog.e("flashlight level not set", t);
         }
@@ -419,7 +423,7 @@ public final class TorchSource extends IslandSource {
         controlsExpanded = expanded;
         if (!expanded && retainOffControls) {
             clearOffControls();
-            if (!on) onChange.run();
+            if (!on) notifyUpdated();
         }
     }
 
@@ -432,7 +436,7 @@ public final class TorchSource extends IslandSource {
     private void expireOffControlsNow() {
         if (!on && retainOffControls && SystemClock.uptimeMillis() >= offControlsUntil) {
             clearOffControls();
-            onChange.run();
+            notifyUpdated();
         }
     }
 
@@ -492,7 +496,7 @@ public final class TorchSource extends IslandSource {
                 // Public strength writes are transient: no Samsung saved-brightness setting is touched.
                 write(true,next,false);
                 if(!ramping || generation!=rampGeneration) return;
-                level=next;onChange.run();
+                level=next;notifyUpdated();
             }
             if(!ramping || generation!=rampGeneration) return;
             if(t>=1) cancelPowerRamp();

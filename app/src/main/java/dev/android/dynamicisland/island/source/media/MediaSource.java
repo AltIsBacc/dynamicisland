@@ -49,7 +49,6 @@ public final class MediaSource extends IslandSource {
     private static final int MAX_CUSTOM_ACTIONS = 2;
 
     private final Handler main;
-    private final Runnable onChange;
     private final MediaForegroundGate foregroundGate = new MediaForegroundGate();
     private MediaSession.Token foregroundRetryToken;
     private final Runnable foregroundRetry = new Runnable() {
@@ -58,7 +57,7 @@ public final class MediaSource extends IslandSource {
             MediaSession.Token expected = foregroundRetryToken;
             foregroundRetryToken = null;
             if (expected != null && foregroundGate.owns(expected) && sessions.containsKey(expected)) {
-                onChange.run(); // gather again with fresh task information, never replay an old card
+                notifyUpdated(); // gather again with fresh task information, never replay an old card
             }
         }
     };
@@ -66,7 +65,7 @@ public final class MediaSource extends IslandSource {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            onChange.run();
+            notifyUpdated();
         }
     };
     private static final int MAX_RETIRED = 4;
@@ -108,15 +107,21 @@ public final class MediaSource extends IslandSource {
                 && recordingFilter.test(previous.packageName, previous.userId));
     }
 
-    public MediaSource(Context ctx, Handler main, Runnable onChange) {
+    public MediaSource(Context ctx, Handler main) {
         super(ctx);
         this.main = main;
-        this.onChange = onChange;
         this.assets = new AppAssets(this.ctx);
     }
 
+    @Deprecated
+    public MediaSource(Context ctx, Handler main, Runnable onChange) {
+        this(ctx, main);
+        attachSink(s -> onChange.run());
+    }
+
     public void start() {
-        output = new OutputSource(ctx, main, onChange);
+        output = new OutputSource(ctx, main);
+        output.attachSink(s -> notifyUpdated());
         output.start();
         try {
             MediaSessionManager manager = ctx.getSystemService(MediaSessionManager.class);
@@ -148,7 +153,7 @@ public final class MediaSource extends IslandSource {
             foregroundGate.clear();
         }
         forgetGonePlayers();
-        onChange.run();
+        notifyUpdated();
     }
 
     /** Cover memory and cached action icons of players without a session are let go. */
@@ -294,7 +299,7 @@ public final class MediaSource extends IslandSource {
         main.postDelayed(() -> {
             if (sessions.get(session.controller.getSessionToken()) == session && track.equals(cover.pendingTrack)) {
                 session.card = null;
-                onChange.run();
+                notifyUpdated();
             }
         }, 20 + left);
         return cover.art;
@@ -380,7 +385,7 @@ public final class MediaSource extends IslandSource {
                 if (session != null) session.card = null;
             }
         }
-        if (changed) onChange.run();
+        if (changed) notifyUpdated();
     }
 
     @SuppressWarnings("deprecation")
@@ -476,7 +481,7 @@ public final class MediaSource extends IslandSource {
         for (Session session : sessions.values()) {
             session.card = null;
         }
-        onChange.run();
+        notifyUpdated();
     }
 
     /** Reads a cover from a content, file or resource URI. Runs on the background thread. */
@@ -658,7 +663,7 @@ public final class MediaSource extends IslandSource {
                 lastActive = SystemClock.uptimeMillis();
             }
             card = null;
-            onChange.run();
+            notifyUpdated();
         }
 
         @Override
@@ -667,7 +672,7 @@ public final class MediaSource extends IslandSource {
             meta = newMeta;
             allowFreshPlayback();
             card = null;
-            onChange.run();
+            notifyUpdated();
         }
 
         @Override
@@ -681,7 +686,7 @@ public final class MediaSource extends IslandSource {
             }
             release();
             forgetGonePlayers();
-            onChange.run();
+            notifyUpdated();
         }
 
         /** The card of this session, rebuilt only after the state, metadata or output device changed. */
@@ -781,7 +786,7 @@ public final class MediaSource extends IslandSource {
         @Override public void onAudioInfoChanged(MediaController.PlaybackInfo info) {
             playbackInfo = info;
             card = null;
-            onChange.run();
+            notifyUpdated();
         }
 
         private boolean sameOutput(IslandItem it) {

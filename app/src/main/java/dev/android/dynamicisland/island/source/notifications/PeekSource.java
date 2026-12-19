@@ -38,24 +38,34 @@ public final class PeekSource extends IslandSource {
     private static final int MAX_ACTIONS = 2;
 
     private final Handler main;
-    private final Runnable onChange;
     /** This source's own delayed refresh: sharing {@code onChange} would let another source cancel it. */
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            onChange.run();
+            notifyUpdated();
         }
     };
     private IslandItem current;
 
-    public PeekSource(Context ctx, Handler main, Runnable onChange) {
-        this(new SourceContext(ctx), main, onChange);
+    public PeekSource(Context ctx, Handler main) {
+        this(new SourceContext(ctx), main);
     }
 
-    public PeekSource(SourceContext sourceContext, Handler main, Runnable onChange) {
+    public PeekSource(SourceContext sourceContext, Handler main) {
         super(sourceContext);
         this.main = main;
-        this.onChange = onChange;
+    }
+
+    @Deprecated
+    public PeekSource(Context ctx, Handler main, Runnable onChange) {
+        this(new SourceContext(ctx), main);
+        attachSink(s -> onChange.run());
+    }
+
+    @Deprecated
+    public PeekSource(SourceContext sourceContext, Handler main, Runnable onChange) {
+        this(sourceContext, main);
+        attachSink(s -> onChange.run());
     }
 
     /** Puts the card on the island for {@code ms}; a newer card replaces the current one. */
@@ -371,7 +381,7 @@ public final class PeekSource extends IslandSource {
         IslandItem.Action copy = new IslandItem.Action(copied ? IslandText.get(ctx, "island_copied") : IslandText.get(ctx, "island_copy"), null, null, () -> {
             if (!copy(code)) return;
             show(otpItem(sbn, otp, true), OTP_COPIED_MS);
-            onChange.run();
+            notifyUpdated();
         }, false);
         copy.glyph = copied ? Glyphs.CHECK : Glyphs.COPY;
         copy.active = copied; // white button once the code is on the clipboard, like an active speaker

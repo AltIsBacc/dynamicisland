@@ -61,13 +61,12 @@ public final class RuleSource extends IslandSource {
 
     private final AppLook apps;
     private final Handler main;
-    private final Runnable onChange;
     /** This source's own delayed refresh: sharing {@code onChange} would let another source cancel it. */
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
             lastNotify = SystemClock.uptimeMillis();
-            onChange.run();
+            notifyUpdated();
         }
     };
     private final Map<String, IslandItem> items = new LinkedHashMap<>();
@@ -84,21 +83,32 @@ public final class RuleSource extends IslandSource {
     /** Event cards that left: stage key -> when. */
     private final Map<String, Long> endedAt = new HashMap<>();
 
-    public RuleSource(Context ctx, Handler main, Runnable onChange) {
-        this(new SourceContext(ctx), main, onChange);
+    public RuleSource(Context ctx, Handler main) {
+        this(new SourceContext(ctx), main);
     }
 
-    public RuleSource(SourceContext sourceContext, Handler main, Runnable onChange) {
+    public RuleSource(SourceContext sourceContext, Handler main) {
         super(sourceContext);
         this.apps = new AppLook(this.ctx);
         this.main = main;
-        this.onChange = onChange;
-        this.expiryTick = () -> onChange.run();
+        this.expiryTick = this::notifyUpdated;
         ModuleSettings.setOnRulesChanged(() -> main.post(() -> {
             if (lastSnapshot != null) {
                 update(lastSnapshot); // the user edited a rule: cards on screen are read again with it
             }
         }));
+    }
+
+    @Deprecated
+    public RuleSource(Context ctx, Handler main, Runnable onChange) {
+        this(new SourceContext(ctx), main);
+        attachSink(s -> onChange.run());
+    }
+
+    @Deprecated
+    public RuleSource(SourceContext sourceContext, Handler main, Runnable onChange) {
+        this(sourceContext, main);
+        attachSink(s -> onChange.run());
     }
 
     /** Called every time the notification list was rebuilt. */
@@ -444,7 +454,7 @@ public final class RuleSource extends IslandSource {
         main.removeCallbacks(tick);
         if (wait <= 0) {
             lastNotify = now;
-            onChange.run();
+            notifyUpdated();
         } else {
             main.postDelayed(tick, wait);
         }

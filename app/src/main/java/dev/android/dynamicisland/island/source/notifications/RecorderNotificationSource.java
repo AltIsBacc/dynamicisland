@@ -35,7 +35,6 @@ public final class RecorderNotificationSource extends IslandSource {
     private final AppLook apps;
     private volatile IslandItem item;
     private volatile Set<String> shownOriginals = Collections.emptySet();
-    private final Runnable onChange;
     private Runnable onShownChanged = () -> { };
     private final RecordingClock clock = new RecordingClock();
     private final java.util.function.LongSupplier wallTime;
@@ -53,26 +52,51 @@ public final class RecorderNotificationSource extends IslandSource {
     /** Package-only compatibility guesses may render a fallback, but cannot identify a chip's hidden original. */
     private boolean notificationIdentified;
 
-    public RecorderNotificationSource(Context ctx, Runnable onChange) {
-        this(new SourceContext(ctx), onChange, System::currentTimeMillis, SystemClock::elapsedRealtime);
+    public RecorderNotificationSource(Context ctx) {
+        this(new SourceContext(ctx));
     }
 
-    RecorderNotificationSource(Context ctx, Runnable onChange, java.util.function.LongSupplier wallTime,
+    RecorderNotificationSource(Context ctx, java.util.function.LongSupplier wallTime,
             java.util.function.LongSupplier elapsedTime) {
-        this(new SourceContext(ctx), onChange, wallTime, elapsedTime);
+        this(new SourceContext(ctx), wallTime, elapsedTime);
     }
 
-    public RecorderNotificationSource(SourceContext sourceContext, Runnable onChange) {
-        this(sourceContext, onChange, System::currentTimeMillis, SystemClock::elapsedRealtime);
+    public RecorderNotificationSource(SourceContext sourceContext) {
+        this(sourceContext, System::currentTimeMillis, SystemClock::elapsedRealtime);
     }
 
-    private RecorderNotificationSource(SourceContext sourceContext, Runnable onChange,
+    private RecorderNotificationSource(SourceContext sourceContext,
             java.util.function.LongSupplier wallTime, java.util.function.LongSupplier elapsedTime) {
         super(sourceContext);
         this.apps = new AppLook(this.ctx);
-        this.onChange = onChange;
         this.wallTime = wallTime;
         this.elapsedTime = elapsedTime;
+    }
+
+    @Deprecated
+    public RecorderNotificationSource(Context ctx, Runnable onChange) {
+        this(ctx);
+        attachSink(s -> onChange.run());
+    }
+
+    @Deprecated
+    RecorderNotificationSource(Context ctx, Runnable onChange, java.util.function.LongSupplier wallTime,
+            java.util.function.LongSupplier elapsedTime) {
+        this(ctx, wallTime, elapsedTime);
+        attachSink(s -> onChange.run());
+    }
+
+    @Deprecated
+    public RecorderNotificationSource(SourceContext sourceContext, Runnable onChange) {
+        this(sourceContext);
+        attachSink(s -> onChange.run());
+    }
+
+    @Deprecated
+    private RecorderNotificationSource(SourceContext sourceContext, Runnable onChange,
+            java.util.function.LongSupplier wallTime, java.util.function.LongSupplier elapsedTime) {
+        this(sourceContext, wallTime, elapsedTime);
+        attachSink(s -> onChange.run());
     }
 
     /** Positive tokens identify an observed continuous recording lifecycle; zero means unknown. */
@@ -168,7 +192,7 @@ public final class RecorderNotificationSource extends IslandSource {
         item = fresh;
         if ((old == null) != (fresh == null) || (old != null && fresh != null
                 && (!old.key.equals(fresh.key) || !old.sourceKey.equals(fresh.sourceKey) || old.chronoBase != fresh.chronoBase))) {
-            onChange.run();
+            notifyUpdated();
         }
     }
 

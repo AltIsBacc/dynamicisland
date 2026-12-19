@@ -67,23 +67,23 @@ final class IslandSources {
         Context appContext = sourceContext.applicationContext();
         SourceContext appSourceContext = sourceContext.applicationScope();
 
-        MediaSource media = registry.register(new MediaSource(appContext, main, onChange));
+        MediaSource media = registry.register(new MediaSource(appContext, main));
         CastSource cast = registry.register(new CastSource(appContext));
         OaSource ongoing = registry.register(new OaSource(appSourceContext, classLoader, callClock));
-        progress = registry.register(new ProgressSource(appSourceContext, main, onChange));
-        promoted = registry.register(new PromotedSource(appSourceContext, main, onChange));
-        RecorderNotificationSource recorder = registry.register(new RecorderNotificationSource(appSourceContext, onChange));
-        RuleSource rules = registry.register(new RuleSource(appSourceContext, main, onChange));
-        peeks = registry.register(new PeekSource(appSourceContext, main, onChange));
-        registry.register(new EventSource(appContext, main, onChange));
-        registry.register(new ChargingSource(appContext, main, onChange));
-        registry.register(new HeadsetSource(appContext, main, onChange));
-        registry.register(new HotspotSource(appContext, main, onChange));
-        registry.register(new UnlockSource(appContext, main, onChange));
-        TorchSource torch = registry.register(new TorchSource(appContext, main, onChange));
-        registry.register(new PrivacySource(appContext, main, onChange));
+        progress = registry.register(new ProgressSource(appSourceContext, main));
+        promoted = registry.register(new PromotedSource(appSourceContext, main));
+        RecorderNotificationSource recorder = registry.register(new RecorderNotificationSource(appSourceContext));
+        RuleSource rules = registry.register(new RuleSource(appSourceContext, main));
+        peeks = registry.register(new PeekSource(appSourceContext, main));
+        registry.register(new EventSource(appContext, main));
+        registry.register(new ChargingSource(appContext, main));
+        registry.register(new HeadsetSource(appContext, main));
+        registry.register(new HotspotSource(appContext, main));
+        registry.register(new UnlockSource(appContext, main));
+        TorchSource torch = registry.register(new TorchSource(appContext, main));
+        registry.register(new PrivacySource(appContext, main));
         registry.register(new IncomingCallSource(appContext));
-        registry.register(new CallSource(appContext, main, onChange, callClock));
+        registry.register(new CallSource(appContext, main, callClock));
         registry.addListener(s -> onChange.run());
 
         media.setRecordingFilter(ongoing::isVoiceRecording);
@@ -108,7 +108,6 @@ final class IslandSources {
         } catch (Throwable t) {
             dev.android.dynamicisland.xposed.XLog.e("event islands failed to start", t);
         }
-        source(OaSource.class).onChanged = onChange;
     }
 
     void syncOptionalSources() {

@@ -66,12 +66,11 @@ public final class EventSource extends IslandSource {
     private static final int HOTSPOT_DISABLED = 11;
 
     private final Handler main;
-    private final Runnable onChange;
     /** This source's own delayed refresh: sharing {@code onChange} would let another source cancel it. */
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            onChange.run();
+            notifyUpdated();
         }
     };
     private final Map<String, IslandItem> events = new LinkedHashMap<>();
@@ -98,15 +97,26 @@ public final class EventSource extends IslandSource {
      */
     private boolean baseline;
 
-    public EventSource(Context ctx, Handler main, Runnable onChange) {
-        this(ctx, main, onChange, new BluetoothDeviceGroups(ctx)::identity);
+    public EventSource(Context ctx, Handler main) {
+        this(ctx, main, new BluetoothDeviceGroups(ctx)::identity);
     }
 
-    EventSource(Context ctx, Handler main, Runnable onChange, Function<BluetoothDevice, Set<String>> bluetoothIdentity) {
+    EventSource(Context ctx, Handler main, Function<BluetoothDevice, Set<String>> bluetoothIdentity) {
         super(ctx);
         this.main = main;
-        this.onChange = onChange;
         this.bluetoothIdentity = bluetoothIdentity;
+    }
+
+    @Deprecated
+    public EventSource(Context ctx, Handler main, Runnable onChange) {
+        this(ctx, main);
+        attachSink(s -> onChange.run());
+    }
+
+    @Deprecated
+    EventSource(Context ctx, Handler main, Runnable onChange, Function<BluetoothDevice, Set<String>> bluetoothIdentity) {
+        this(ctx, main, bluetoothIdentity);
+        attachSink(s -> onChange.run());
     }
 
     /** Registers the receivers; every event then comes in on the main thread. */
@@ -355,7 +365,7 @@ public final class EventSource extends IslandSource {
             }
         }
         shownFor.keySet().retainAll(events.keySet());
-        onChange.run();
+        notifyUpdated();
     }
 
     private void show(IslandItem item, long ttlMs) {
@@ -369,7 +379,7 @@ public final class EventSource extends IslandSource {
         item.transientPopup = true;
         events.remove(item.key);
         events.put(item.key, item);
-        onChange.run();
+        notifyUpdated();
     }
 
     // ---------------------------------------------------------------- battery
@@ -390,7 +400,7 @@ public final class EventSource extends IslandSource {
 
         if (unplugged) {
             events.remove("event:charging");
-            onChange.run();
+            notifyUpdated();
         }
         if (plugged != 0 && ModuleSettings.eventCharging()) {
             if (justPlugged) {
@@ -403,7 +413,7 @@ public final class EventSource extends IslandSource {
                 fresh.postTime = old.postTime;
                 fresh.transientPopup = old.transientPopup;
                 events.put(fresh.key, fresh);
-                onChange.run();
+                notifyUpdated();
             }
         }
         if (plugged == 0 && percent <= LOW_BATTERY_PERCENT && !lowShown && baseline) {
@@ -565,7 +575,7 @@ public final class EventSource extends IslandSource {
 
     private void updateBluetooth(BluetoothDevice device, int battery, String key, IslandItem old) {
         events.put(key, bluetoothUpdate(device, battery, key, old));
-        onChange.run();
+        notifyUpdated();
     }
 
     private IslandItem bluetoothUpdate(BluetoothDevice device, int battery, String key, IslandItem old) {
@@ -630,7 +640,7 @@ public final class EventSource extends IslandSource {
         pruneBluetooth();
         int before = events.size();
         for (BluetoothDevice device : new ArrayList<>(bluetoothDevices.values())) bluetoothKey(device);
-        if (events.size() != before) onChange.run();
+        if (events.size() != before) notifyUpdated();
         int groups = new LinkedHashSet<>(bluetoothKeys.values()).size();
         Diagnostics.fact("bluetooth audio grouping", bluetoothDevices.size() + " connections, " + groups
                 + " cards; system member/group identity; distinct devices retained");

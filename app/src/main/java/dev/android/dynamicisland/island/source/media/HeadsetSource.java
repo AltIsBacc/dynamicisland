@@ -19,7 +19,6 @@ import java.util.Map;
 /** Optional analogue/USB headset announcements, driven by device changes rather than repeated broadcasts. */
 public final class HeadsetSource extends IslandSource {
     private final Handler main;
-    private final Runnable onChange;
     private AudioManager audio;
     private boolean registered;
     private Map<Integer, String> devices = new LinkedHashMap<>();
@@ -28,17 +27,22 @@ public final class HeadsetSource extends IslandSource {
     /** When the headset that is in now was plugged in (the card keeps this time, so it does not look new). */
     private long connectedSince;
     private final Runnable expire = new Runnable() {
-        @Override public void run() { announcement = null; onChange.run(); }
+        @Override public void run() { announcement = null; notifyUpdated(); }
     };
     private final AudioDeviceCallback callback = new AudioDeviceCallback() {
         @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added) { scan(); }
         @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) { scan(); }
     };
 
-    public HeadsetSource(Context ctx, Handler main, Runnable onChange) {
+    public HeadsetSource(Context ctx, Handler main) {
         super(ctx);
         this.main = main;
-        this.onChange = onChange;
+    }
+
+    @Deprecated
+    public HeadsetSource(Context ctx, Handler main, Runnable onChange) {
+        this(ctx, main);
+        attachSink(s -> onChange.run());
     }
 
     public void syncSettings() {
@@ -103,7 +107,7 @@ public final class HeadsetSource extends IslandSource {
             announcement = item;
             main.removeCallbacks(expire);
             main.postDelayed(expire, ttl);
-            onChange.run();
+            notifyUpdated();
         } catch (RuntimeException error) { XLog.once("HeadsetSource.scan", error); }
     }
 

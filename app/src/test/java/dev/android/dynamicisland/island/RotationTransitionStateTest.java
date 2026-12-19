@@ -19,18 +19,28 @@ public class RotationTransitionStateTest {
     }
 
     @Test
-    public void newerRotationInvalidatesEveryOlderCallback() {
+    public void rotationsDuringExitCoalesceButAChangeDuringEntranceRestarts() {
         RotationTransitionState state = new RotationTransitionState();
         state.observeRotation(0);
 
         assertTrue(state.observeRotation(1));
         long first = state.generation();
         assertTrue(state.observeRotation(2));
-        long second = state.generation();
+        assertEquals(first, state.generation());
+        assertTrue(state.isCurrent(first));
+        assertEquals(RotationTransitionState.Phase.EXITING, state.phase());
+
+        state.setPhase(first, RotationTransitionState.Phase.WAITING_FOR_LAYOUT);
+        assertTrue(state.observeRotation(3));
+        assertEquals(first, state.generation());
+        assertTrue(state.isCurrent(first));
 
         state.setPhase(first, RotationTransitionState.Phase.ENTERING);
-        state.finish(first);
-
+        assertFalse(state.observeRotation(3));
+        assertEquals(first, state.generation());
+        assertTrue(state.observeRotation(0));
+        long second = state.generation();
+        assertTrue(second > first);
         assertFalse(state.isCurrent(first));
         assertTrue(state.isCurrent(second));
         assertEquals(RotationTransitionState.Phase.EXITING, state.phase());

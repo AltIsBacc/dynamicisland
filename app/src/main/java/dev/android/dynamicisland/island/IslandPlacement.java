@@ -371,7 +371,13 @@ final class IslandPlacement implements Choreographer.FrameCallback {
         if (window == null) {
             return;
         }
+        RotationTransitionState.Phase phase = rotationTransition.phase();
         if (rotationTransition.observeRotation(window.rotation())) {
+            if (phase == RotationTransitionState.Phase.EXITING
+                    || phase == RotationTransitionState.Phase.WAITING_FOR_LAYOUT) {
+                geometryPending = true;
+                return;
+            }
             startRotationHandoff();
             return;
         }
@@ -388,7 +394,9 @@ final class IslandPlacement implements Choreographer.FrameCallback {
         if (window == null) {
             return;
         }
-        if (rotationTransition.inProgress()) {
+        RotationTransitionState.Phase phase = rotationTransition.phase();
+        if (phase == RotationTransitionState.Phase.EXITING
+                || phase == RotationTransitionState.Phase.WAITING_FOR_LAYOUT) {
             geometryPending = true;
             return;
         }

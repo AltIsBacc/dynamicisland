@@ -22,8 +22,10 @@ final class RotationTransitionState {
             return false;
         }
         rotation = currentRotation;
-        generation++;
-        phase = Phase.EXITING;
+        if (phase == Phase.IDLE || phase == Phase.ENTERING) {
+            generation++;
+            phase = Phase.EXITING;
+        }
         return true;
     }
 

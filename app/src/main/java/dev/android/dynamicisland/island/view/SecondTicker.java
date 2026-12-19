@@ -86,6 +86,9 @@ final class SecondTicker {
         if (scene.mainIn != null && scene.mainIn.content.item.trailing == IslandItem.Trailing.CHRONOMETER) {
             return true;
         }
+        if (scene.bubbleIn != null && scene.bubbleIn.content.item.trailing == IslandItem.Trailing.CHRONOMETER) {
+            return true;
+        }
         for (int i = 0, n = scene.cards.size(); i < n; i++) {
             IslandItem item = scene.cards.get(i).item;
             boolean ticking = item.trailing == IslandItem.Trailing.CHRONOMETER
@@ -103,6 +106,9 @@ final class SecondTicker {
             if(item.trailing==IslandItem.Trailing.CHRONOMETER) return item;
         if (scene.mainIn != null && scene.mainIn.content.item.trailing == IslandItem.Trailing.CHRONOMETER) {
             return scene.mainIn.content.item;
+        }
+        if (scene.bubbleIn != null && scene.bubbleIn.content.item.trailing == IslandItem.Trailing.CHRONOMETER) {
+            return scene.bubbleIn.content.item;
         }
         for (Card c : scene.cards) {
             if (c.item.trailing == IslandItem.Trailing.CHRONOMETER) {

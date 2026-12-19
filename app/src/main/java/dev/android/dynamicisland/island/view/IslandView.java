@@ -1108,7 +1108,7 @@ public final class IslandView extends View implements Choreographer.FrameCallbac
             List<IslandItem> shown=scene.iMode.visibleItems();
             for(int i=0,n=shown.size();i<n;i++) {
                 IslandItem item=shown.get(i);
-                need |= runningStopwatch(item) || iconPlaying(item);
+                need |= iconPlaying(item);
             }
         }
         need |= pillPainter.stepGlow(dt, host.audio());
@@ -1120,20 +1120,20 @@ public final class IslandView extends View implements Choreographer.FrameCallbac
             need=scene.iMode==null ? compactMotion : need | compactMotion;
         }
         if (main != null) {
-            need |= runningStopwatch(main.content.item) || (main.content.item.isMedia && mediaFx.animating(main.content.item))
+            need |= (main.content.item.isMedia && mediaFx.animating(main.content.item))
                     || iconPlaying(main.content.item);
         }
         need |= clock.rolling();
         if (bubble != null) {
             IslandItem it = bubble.content.item;
-            need |= it.pulsingDot || runningStopwatch(it) || (it.isMedia && mediaFx.animating(it)) || iconPlaying(it);
+            need |= it.pulsingDot || (it.isMedia && mediaFx.animating(it)) || iconPlaying(it);
         }
         if (sliderSettleKey != null) {
             need |= now() - sliderSettleStart < SliderBody.SETTLE_MS;
         }
         for (int i = 0, n = scene.cards.size(); i < n; i++) {
             Card c = scene.cards.get(i);
-            need |= c.item.pulsingDot || c.item.progressIndeterminate || runningStopwatch(c.item) || iconPlaying(c.item)
+            need |= c.item.pulsingDot || c.item.progressIndeterminate || iconPlaying(c.item)
                     || c.body.animating(now())
                     || c.material.animating(now()) || (scene.mode == Mode.EXPANDED && c.item.isMedia && !ModuleSettings.stillMusicEffects());
         }
@@ -1160,10 +1160,6 @@ public final class IslandView extends View implements Choreographer.FrameCallbac
                 || (item.mediaOutputIcon instanceof GlyphIcon && ((GlyphIcon) item.mediaOutputIcon).animating())
                 || (item.trailing == IslandItem.Trailing.ICON && item.trailingIcon instanceof GlyphIcon
                         && ((GlyphIcon) item.trailingIcon).animating());
-    }
-
-    private static boolean runningStopwatch(IslandItem item) {
-        return item.chronoMillis && item.trailing == IslandItem.Trailing.CHRONOMETER;
     }
 
     public void onSecondTick() {

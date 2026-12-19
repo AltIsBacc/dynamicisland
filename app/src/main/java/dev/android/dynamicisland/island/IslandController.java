@@ -25,15 +25,13 @@ import dev.android.dynamicisland.xposed.hooks.HideDuplicated;
 import dev.android.dynamicisland.xposed.hooks.ShadeMediaPlayer;
 import dev.android.dynamicisland.xposed.Diagnostics;
 import dev.android.dynamicisland.xposed.XLog;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Facade of the island: the single per-process entry point for the Xposed hooks and the callback
  * target of the {@link IslandView} and its window. The work lives in focused collaborators:
- * {@link IslandSources} (gathering), {@link ItemLedger} (ordering, deferral, minimizing, cycling),
+ * {@link NotificationSnapshot} (stable notification callback views), {@link IslandSources} (gathering),
+ * {@link ItemLedger} (ordering, deferral, minimizing, cycling),
  * {@link IslandPlacement} (window, geometry, suppression), {@link HeadsUpTakeover} (banner and
  * verification-code cards), {@link ItemLauncher} and {@link ShadeDragRelay}.
  *
@@ -60,6 +58,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     private final Context ctx;
     /** All callbacks and UI work run here. */
     private final Handler main = new dev.android.dynamicisland.xposed.GuardedHandler(Looper.getMainLooper());
+    private final IslandRefreshScheduler refreshScheduler;
     private final AudioLevels audio = new AudioLevels();
     private final dev.android.dynamicisland.island.feedback.RecorderInput recordingInput;
     private final Haptics haptics;
@@ -71,16 +70,15 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     private final IncomingCallBanner incomingBanner = new IncomingCallBanner();
     private final SamsungCallPopupTakeover callPopup;
     private final ItemLauncher launcher;
+    private final IslandReplyHandler replies;
     private final ShadeDragRelay shadeDrag;
     private final ShadeWatch shadeWatch;
 
-    private boolean refreshPosted;
-    private final Runnable refreshRunnable = this::refreshNow;
-    /** Key to "kind package" of the items of the last refresh, for the event log. */
-    private Map<String, String> lastItems = new LinkedHashMap<>();
+    private final IslandItemChangeLogger itemChangeLogger = new IslandItemChangeLogger();
 
     private IslandController(Context ctx, ClassLoader classLoader) {
         this.ctx = ctx;
+        refreshScheduler = new IslandRefreshScheduler(main, this::refreshNow);
         recordingInput = new dev.android.dynamicisland.island.feedback.RecorderInput(ctx, () -> {
             IslandView current = placementView();
             if (current != null) current.onRecordingAudioFrame();
@@ -104,6 +102,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
         }, dev.android.dynamicisland.xposed.hooks.SystemUiHooks::shadeFraction);
         placement.setOnUnlocked(sources.unlock::onUnlocked);
         launcher = new ItemLauncher(ctx, haptics, placement::view);
+        replies = new IslandReplyHandler(ctx, launcher, placement::window, placement::view);
         shadeDrag = new ShadeDragRelay(ctx, placement::statusBar);
         Diagnostics.live("system ui memory",
                 new dev.android.dynamicisland.xposed.MemoryReport(dev.android.dynamicisland.island.window.IslandWindow::materialBufferStats)::line);
@@ -223,12 +222,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
 
     /** Schedules one list rebuild on the main thread; many requests in a row cost a single refresh. Any thread. */
     public void requestRefresh() {
-        if (Looper.myLooper() != main.getLooper()) {
-            main.post(this::requestRefresh);
-        } else if (!refreshPosted) {
-            refreshPosted = true;
-            main.post(refreshRunnable);
-        }
+        refreshScheduler.request();
     }
 
     public void onStatusBarViewAttached(View statusBar) {
@@ -295,9 +289,11 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     public boolean hidesOriginal(String notificationKey) {
         IslandView view = placement.view();
         if (view == null || view.isSuppressedNow()) return false;
-        return (ModuleSettings.hideProgressOriginals() && sources.progress.isShownOnIsland(notificationKey))
-                || (ModuleSettings.hideProgressOriginals() && sources.promoted.isShownOnIsland(notificationKey))
-                || (ModuleSettings.hideProgressOriginals() && sources.recorder.isShownOnIsland(notificationKey))
+        boolean hideNotificationCards = ModuleSettings.hideProgressOriginals()
+                && (sources.progress.isShownOnIsland(notificationKey)
+                || sources.promoted.isShownOnIsland(notificationKey)
+                || sources.recorder.isShownOnIsland(notificationKey));
+        return hideNotificationCards
                 || sources.rules.isShownOnIsland(notificationKey)
                 || (sources.torch.replacesStockNotification() && TorchSource.isStockNotification(notificationKey));
     }
@@ -317,40 +313,32 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
                                         java.util.Set<String> blocked) {
         headsUp.setImportance(importance);
         headsUp.setBlocked(blocked);
-        lastNotifications = new ArrayList<>(all);
-        List<StatusBarNotification> snapshot = lastNotifications;
+        NotificationSnapshot notifications = NotificationSnapshot.capture(all, ModuleSettings::appAllowed);
+        lastNotifications = notifications.all;
+        List<StatusBarNotification> snapshot = notifications.all;
         sources.torch.noteStockNotification(snapshot, () -> {
             IslandView torchView = placement.view();
             return torchView != null && torchView.isSuppressedNow();
         });
-        List<StatusBarNotification> allowed = new ArrayList<>(all.size());
-        for (StatusBarNotification sbn : all) {
-            if (sbn != null && ModuleSettings.appAllowed(sbn.getPackageName())) {
-                allowed.add(sbn);
-            }
-        }
         Runnable policies = () -> {
             boolean incomingChanged = sources.incoming.update(snapshot);
             callPopup.setNotifications(snapshot, this::islandTakesCall);
             if (incomingChanged) requestRefresh();
-            java.util.Set<String> live = new java.util.HashSet<>();
-            for (StatusBarNotification sbn : snapshot) if (sbn != null) live.add(sbn.getKey());
-            autoOpenCards.notifications(live);
-            headsUp.setSnapshot(snapshot);
+            autoOpenCards.notifications(notifications.liveKeys);
+            headsUp.setSnapshot(notifications);
             sources.media.updateNotificationArt(snapshot);
         };
         if (Looper.myLooper() == main.getLooper()) policies.run();
         else main.post(policies);
         sources.oa.notePosted(snapshot);
-        sources.recorder.update(all); // recording lifecycle is not an ordinary-notification app-filter rule
+        sources.recorder.update(snapshot); // recording lifecycle is not an ordinary-notification app-filter rule
         sources.promoted.update(snapshot);
-        sources.progress.update(allowed);
-        sources.rules.update(allowed);
-        List<StatusBarNotification> forCodes = new ArrayList<>(snapshot);
+        sources.progress.update(notifications.allowed);
+        sources.rules.update(notifications.allowed);
         Runnable scan = () -> {
             try {
-                headsUp.scanForCodes(forCodes);
-                headsUp.scanAll(forCodes);
+                headsUp.scanForCodes(snapshot);
+                headsUp.scanAll(snapshot);
             } catch (Throwable t) {
                 XLog.once("IslandController.showNewCodes", t);
             }
@@ -361,7 +349,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
         } else {
             main.post(scan);
         }
-        sources.calls.update(all);
+        sources.calls.update(snapshot);
     }
 
     public void setOngoingActivityController(Object controller) {
@@ -462,60 +450,12 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
 
     @Override
     public void onItemAction(IslandItem item, IslandItem.Action action) {
-        if (action.remoteInputs != null && action.intent != null && startReply(item, action)) {
-            return;
-        }
-        if (action.remoteInputs != null && item.contentIntent != null) {
-            launcher.open(item, null); // the reply field could not be shown: open the conversation instead
-            return;
-        }
-        launcher.runAction(action);
-    }
-
-    /** Opens the text field for answering the message of {@code item}; false when it cannot be shown. */
-    private boolean startReply(IslandItem item, IslandItem.Action action) {
-        if (!ReplyInputs.hasFreeForm(action.remoteInputs)) return false;
-        IslandWindow window = placement.window();
-        if (window == null) {
-            return false;
-        }
-        CharSequence name = item.title == null ? "" : item.title;
-        long originalExpiry = item.expiresAtUptime;
-        boolean shown = window.showReply(IslandText.get(ctx, "island_reply_to", name),
-                IslandText.get(ctx, "island_send"), new IslandWindow.ReplyListener() {
-            @Override
-            public void onSend(CharSequence text) {
-                if (launcher.sendReply(action, text)) endReply(window);
-                else window.replyFailed(IslandText.get(ctx, "island_reply_failed"));
-            }
-
-            @Override
-            public void onDismiss() {
-                endReply(window);
-            }
-        });
-        if (shown) {
-            // the timers stop while the user types: the card's own countdown and the popup's lifetime
-            item.expiresAtUptime = Long.MAX_VALUE / 2;
-            placement.view().setHeld(true);
-        } else {
-            item.expiresAtUptime = originalExpiry;
-        }
-        return shown;
-    }
-
-    private void endReply(IslandWindow window) {
-        window.hideReply();
-        placement.view().setHeld(false);
-        placement.view().collapse();
+        replies.handle(item, action);
     }
 
     @Override
     public void onPeekClosed(String key) {
-        IslandWindow window = placement.window();
-        if (window != null && window.isReplying()) {
-            window.hideReply(); // the card was closed under the reply field (a swipe): the field goes with it
-        }
+        replies.closeIfOpen();
         IslandItem showing = sources.peeks.showing();
         if (showing != null && showing.key.equals(key)) {
             sources.peeks.dismiss(showing);
@@ -607,32 +547,9 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
 
     // ---- refresh -------------------------------------------------------------------------------
 
-    /** Event log: which items appeared or went away since the last refresh (only changes, so it stays quiet). */
-    private void logItemChanges(ItemLedger.Arrangement shape) {
-        Map<String, String> now = new LinkedHashMap<>();
-        for (IslandItem item : shape.shown) {
-            now.put(item.key, item.kind + (item.packageName == null ? "" : " " + item.packageName));
-        }
-        for (IslandItem item : shape.bubbled) {
-            now.put(item.key, item.kind + " minimized" + (item.packageName == null ? "" : " " + item.packageName));
-        }
-        for (Map.Entry<String, String> e : now.entrySet()) {
-            if (!e.getValue().equals(lastItems.get(e.getKey()))) {
-                XLog.event((lastItems.containsKey(e.getKey()) ? "item changed " : "item added ") + e.getKey() + " [" + e.getValue() + "]");
-            }
-        }
-        for (Map.Entry<String, String> e : lastItems.entrySet()) {
-            if (!now.containsKey(e.getKey())) {
-                XLog.event("item removed " + e.getKey() + " [" + e.getValue() + "]");
-            }
-        }
-        lastItems = now;
-    }
-
     /** Rebuilds the item list from all sources and hands it to the view. A failure only skips this refresh. */
     private void refreshNow() {
         try {
-            refreshPosted = false;
             ShadeMediaPlayer.refreshRecordingRows();
             placement.ensureWindow(false);
             IslandView view = placement.view();
@@ -669,7 +586,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
             }
             IslandItem nextCard = autoOpenCards.next(shape.shown, ModuleSettings.autoOpenCards(), now);
             if (nextCard != null && !view.isExpanded() && view.canPeek() && view.peek(nextCard, ModuleSettings.autoOpenMs())) autoOpenCards.opened(nextCard);
-            logItemChanges(shape);
+            itemChangeLogger.record(shape);
             Diagnostics.fact("islands", shape.shown.size() + " shown, " + shape.bubbled.size() + " minimized");
             Diagnostics.publish(ctx);
             if (shape.flyIn) {
@@ -681,7 +598,6 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
             placement.updateExitPackages(gathered.packages);
             onIslandFrame();
         } catch (Throwable t) {
-            refreshPosted = false;
             XLog.once("IslandController.refreshNow", t);
         }
     }

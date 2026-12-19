@@ -89,11 +89,14 @@ final class HeadsUpTakeover {
     }
 
     void setSnapshot(List<StatusBarNotification> notifications) {
-        snapshot = new java.util.ArrayList<>(notifications);
-        Set<String> live = new HashSet<>();
-        for (StatusBarNotification sbn : notifications) if (sbn != null) live.add(sbn.getKey());
-        shown.keySet().retainAll(live);
-        peeked.keySet().retainAll(live);
+        setSnapshot(NotificationSnapshot.capture(notifications, ignored -> true));
+    }
+
+    /** Shares the controller-owned immutable snapshot instead of copying and re-indexing it. */
+    void setSnapshot(NotificationSnapshot notifications) {
+        snapshot = notifications.all;
+        shown.keySet().retainAll(notifications.liveKeys);
+        peeked.keySet().retainAll(notifications.liveKeys);
     }
 
     Object owner(String key) { return owns(key) ? sources.peeks.showing() : null; }

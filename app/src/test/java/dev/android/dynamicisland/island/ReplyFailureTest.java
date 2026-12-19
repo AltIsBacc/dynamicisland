@@ -50,9 +50,8 @@ public class ReplyFailureTest {
         IslandItem.Action action=new IslandItem.Action("Reply",null,intent,null,false);
         action.remoteInputs=new RemoteInput[]{new RemoteInput.Builder("reply").build()};
         IslandItem item=new IslandItem("peek:reply");item.title="Audit";
-        boolean shown=ReflectionHelpers.callInstanceMethod(controller,"startReply",
-                ReflectionHelpers.ClassParameter.from(IslandItem.class,item),
-                ReflectionHelpers.ClassParameter.from(IslandItem.Action.class,action));
+        IslandReplyHandler replies=ReflectionHelpers.getField(controller,"replies");
+        boolean shown=replies.start(item,action);
         assertTrue(shown);assertTrue(WindowShadow.open);assertNotNull(WindowShadow.listener);
         intent.cancel();
         assertFalse("precondition: the production launcher reports the cancelled intent as a failure",launcher.sendReply(action,"unsent draft"));
@@ -86,9 +85,8 @@ public class ReplyFailureTest {
         PendingIntent intent=PendingIntent.getBroadcast(app,1,new Intent("reply.hold").setPackage(app.getPackageName()),PendingIntent.FLAG_MUTABLE);
         IslandItem.Action action=new IslandItem.Action("Reply",null,intent,null,false);
         action.remoteInputs=new RemoteInput[]{new RemoteInput.Builder("reply").build()};
-        assertTrue((Boolean)ReflectionHelpers.callInstanceMethod(controller,"startReply",
-                ReflectionHelpers.ClassParameter.from(IslandItem.class,message),
-                ReflectionHelpers.ClassParameter.from(IslandItem.Action.class,action)));
+        IslandReplyHandler replies=ReflectionHelpers.getField(controller,"replies");
+        assertTrue(replies.start(message,action));
         var listener=WindowShadow.listener;
         IslandItem charging=new IslandItem("event:charging");charging.kind=IslandItem.Kind.EVENT;
         charging.transientPopup=true;charging.fullWidth=true;

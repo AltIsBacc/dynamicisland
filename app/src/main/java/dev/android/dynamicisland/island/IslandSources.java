@@ -68,9 +68,9 @@ final class IslandSources {
 
     private final Context ctx;
     private final Handler main;
-    private final Runnable onChange;
     private final SourceContext sourceContext;
     private final IslandSourceRegistry registry = new IslandSourceRegistry();
+    private final DirtySet dirty = new DirtySet();
     private final ForegroundApp foregroundApp;
     private final List<Stage> stages = new ArrayList<>();
     final ProgressSource progress;
@@ -78,9 +78,12 @@ final class IslandSources {
     final PeekSource peeks;
 
     IslandSources(Context ctx, ClassLoader classLoader, Handler main, Runnable onChange) {
+        this(ctx, classLoader, main, new IslandRefreshScheduler(main, onChange));
+    }
+
+    IslandSources(Context ctx, ClassLoader classLoader, Handler main, IslandRefreshScheduler scheduler) {
         this.ctx = ctx;
         this.main = main;
-        this.onChange = onChange;
         sourceContext = new SourceContext(ctx);
         WhatsAppCallClock callClock = new WhatsAppCallClock();
         Context appContext = sourceContext.applicationContext();
@@ -104,7 +107,7 @@ final class IslandSources {
         registry.register(new PrivacySource(appContext, main));
         registry.register(new IncomingCallSource(appContext));
         registry.register(new CallSource(appContext, main, callClock));
-        registry.addListener(s -> onChange.run());
+        registry.addListener(new IslandUpdateDispatcher(dirty, scheduler));
 
         SourceLinks.wire(registry, main);
         foregroundApp = new ForegroundApp(appContext, ongoing::foregroundPackage);
@@ -198,6 +201,14 @@ final class IslandSources {
 
     <T extends dev.android.dynamicisland.island.source.IslandSource> T source(Class<T> type) {
         return registry.get(type);
+    }
+
+    IslandSourceRegistry registry() {
+        return registry;
+    }
+
+    DirtySet dirty() {
+        return dirty;
     }
 
 }

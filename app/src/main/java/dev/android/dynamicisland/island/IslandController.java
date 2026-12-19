@@ -79,6 +79,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
 
     private final IslandSources sources;
     private final ItemLedger ledger = new ItemLedger();
+    private final IslandRenderer renderer;
     private final IslandPlacement placement;
     private final HeadsUpTakeover headsUp;
     private final IncomingCallBanner incomingBanner = new IncomingCallBanner();
@@ -100,7 +101,8 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
             IslandView current = placementView();
             if (current != null) current.onRecordingAudioFrame();
         });
-        sources = new IslandSources(ctx, classLoader, main, this::requestRefresh);
+        sources = new IslandSources(ctx, classLoader, main, refreshScheduler);
+        renderer = new IslandRenderer(sources, ledger);
         haptics = new Haptics(ctx);
         placement = new IslandPlacement(ctx, main, classLoader, this, this, audio);
         headsUp = new HeadsUpTakeover(sources, placement, this::refreshNow);
@@ -240,6 +242,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
 
     /** Schedules one list rebuild on the main thread; many requests in a row cost a single refresh. Any thread. */
     public void requestRefresh() {
+        sources.dirty().markAll();
         refreshScheduler.request();
     }
 
@@ -585,21 +588,10 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
             if (view == null) {
                 return;
             }
-            p.push("gather");
-            IslandSources.Gathered gathered = sources.gather();
-            if (ModuleSettings.systemPopupStyle()) {
-                // Native popup rows take precedence. Samsung's app-owned call mini-window has no heads-up row
-                // on some builds; only that case needs the dedicated incoming-call fallback.
-                gathered.items.removeIf(item -> item.incomingCall && item.sourceKey != null
-                        && dev.android.dynamicisland.xposed.hooks.HeadsUpHooks.nativePopupPending(item.sourceKey));
-                sources.source(PeekSource.class).dismiss(sources.source(PeekSource.class).showing());
-                gathered.items.removeIf(item -> item.key.startsWith("peek:"));
-            }
-            p.pop();
             long now = SystemClock.uptimeMillis();
-            p.push("arrange");
-            ItemLedger.Arrangement shape = ledger.arrange(gathered.items, gathered.hiddenByForeground, now);
-            p.pop();
+            IslandRenderer.Rendered rendered = renderer.render(sources.dirty().drain(), now);
+            IslandSources.Gathered gathered = rendered.gathered;
+            ItemLedger.Arrangement shape = rendered.shape;
             view.setGlowSession(gathered.glowSession);
             java.util.Set<String> ringing = new java.util.HashSet<>(sources.source(IncomingCallSource.class).activeKeys());
             for (IslandItem item : gathered.items) if (item.incomingCall) ringing.add(item.key);

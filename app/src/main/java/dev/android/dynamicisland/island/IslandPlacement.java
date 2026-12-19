@@ -13,7 +13,6 @@ import android.view.DisplayCutout;
 import android.view.View;
 import android.view.animation.PathInterpolator;
 import dev.android.dynamicisland.island.feedback.AudioLevels;
-import dev.android.dynamicisland.island.graphics.Easing;
 import dev.android.dynamicisland.island.graphics.Spring;
 import dev.android.dynamicisland.island.view.IslandHost;
 import dev.android.dynamicisland.island.view.IslandView;
@@ -63,15 +62,11 @@ final class IslandPlacement implements Choreographer.FrameCallback {
     private static final float FALLBACK_CENTER_Y_PORTRAIT_DP = 22.0f;
     private static final float FALLBACK_CENTER_Y_LANDSCAPE_DP = 15.0f;
     private static final float ROTATION_OFFSET_DP = 48.0f;
-    private static final long ROTATION_EXIT_MS = 180L;
-    private static final long ROTATION_EXIT_FADE_DELAY_MS = 90L;
-    private static final long ROTATION_EXIT_FADE_MS = 90L;
-    private static final long ROTATION_CONTENT_EXIT_MS = 90L;
+    private static final long ROTATION_DISMISS_MS = 120L;
     private static final long ROTATION_CONTENT_IN_DELAY_MS = 110L;
     private static final long ROTATION_CONTENT_IN_MS = 220L;
     private static final long ROTATION_ISLAND_ALPHA_IN_MS = 100L;
-    private static final PathInterpolator ROTATION_EXIT_CURVE = new PathInterpolator(0.32f, 0f, 0.67f, 0f);
-    private static final PathInterpolator ROTATION_EXIT_FADE_CURVE = new PathInterpolator(0.42f, 0f, 1f, 1f);
+    private static final PathInterpolator ROTATION_DISMISS_CURVE = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
     private static final PathInterpolator ROTATION_CONTENT_IN_CURVE = new PathInterpolator(0.2f, 0f, 0f, 1f);
 
     private final Context ctx;
@@ -474,20 +469,15 @@ final class IslandPlacement implements Choreographer.FrameCallback {
             return;
         }
         window.setRotationHandoff(true);
-        window.prepareRotationContentBlur();
         animateRotationExit(generation);
     }
 
     private void animateRotationExit(long generation) {
-        float fromY = rotationY;
-        float fromScale = rotationScale;
         float fromAlpha = rotationAlpha;
-        float fromContentAlpha = rotationContentAlpha;
-        float fromContentScale = rotationContentScale;
-        float fromContentBlur = rotationContentBlurPx;
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         rotationAnimator = animator;
-        animator.setDuration(Spring.paced(ROTATION_EXIT_MS));
+        animator.setDuration(Spring.paced(ROTATION_DISMISS_MS));
+        animator.setInterpolator(ROTATION_DISMISS_CURVE);
         animator.addUpdateListener(valueAnimator -> {
             if (!rotationTransition.isCurrent(generation)) return;
             if (window == null || !window.isAdded()) {
@@ -495,21 +485,7 @@ final class IslandPlacement implements Choreographer.FrameCallback {
                 resetRotationTransition(generation);
                 return;
             }
-            long elapsed = valueAnimator.getCurrentPlayTime();
-            float t = Math.min(1f, elapsed / (float) Spring.paced(ROTATION_EXIT_MS));
-            float movement = ROTATION_EXIT_CURVE.getInterpolation(t);
-            long fadeStart = Spring.paced(ROTATION_EXIT_FADE_DELAY_MS);
-            float fadeProgress = elapsed <= fadeStart ? 0f : Math.min(1f,
-                    (elapsed - fadeStart) / (float) Spring.paced(ROTATION_EXIT_FADE_MS));
-            float fade = ROTATION_EXIT_FADE_CURVE.getInterpolation(fadeProgress);
-            float contentProgress = Math.min(1f, elapsed / (float) Spring.paced(ROTATION_CONTENT_EXIT_MS));
-            contentProgress = Easing.easeOutCubic(contentProgress);
-            rotationY = lerp(fromY, -ROTATION_OFFSET_DP * density, movement);
-            rotationScale = lerp(fromScale, 0.88f, movement);
-            rotationAlpha = fromAlpha * (1f - fade);
-            rotationContentAlpha = fromContentAlpha * (1f - contentProgress);
-            rotationContentScale = lerp(fromContentScale, 0.85f, contentProgress);
-            rotationContentBlurPx = lerp(fromContentBlur, 4f, contentProgress);
+            rotationAlpha = fromAlpha * (1f - (float) valueAnimator.getAnimatedValue());
             applyRotationTransition();
         });
         animator.addListener(new AnimatorListenerAdapter() {
@@ -517,12 +493,7 @@ final class IslandPlacement implements Choreographer.FrameCallback {
             public void onAnimationEnd(Animator animation) {
                 if (rotationAnimator == animator) rotationAnimator = null;
                 if (!rotationTransition.isCurrent(generation)) return;
-                rotationY = -ROTATION_OFFSET_DP * density;
-                rotationScale = 0.88f;
                 rotationAlpha = 0f;
-                rotationContentAlpha = 0f;
-                rotationContentScale = 0.85f;
-                rotationContentBlurPx = 4f;
                 applyRotationTransition();
                 window.setRotationSurfaceHidden(true);
                 refreshRotationGeometry(generation);
@@ -568,6 +539,7 @@ final class IslandPlacement implements Choreographer.FrameCallback {
         rotationSpringDone = false;
         rotationContentDone = false;
 
+        window.prepareRotationContentBlur();
         rotationY = -ROTATION_OFFSET_DP * density;
         rotationScale = 0.88f;
         rotationAlpha = 0f;

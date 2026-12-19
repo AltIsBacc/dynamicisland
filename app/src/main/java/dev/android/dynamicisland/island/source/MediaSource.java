@@ -174,6 +174,12 @@ public final class MediaSource {
         cancelForegroundRetry();
         long now = SystemClock.uptimeMillis();
         Session shown = pickSession(now);
+        if (shown != null && shown.controller.getPackageName().equals(foreground)) {
+            Session background = pickSession(now, false, foreground);
+            if (background != null) {
+                shown = background;
+            }
+        }
         if (shown == null) {
             foregroundGate.clear();
             return;
@@ -206,7 +212,7 @@ public final class MediaSource {
 
     /** The most recently active playing session; failing that the most recent one paused within the timeout. */
     private Session pickSession(long now) {
-        return pickSession(now, false);
+        return pickSession(now, false, null);
     }
 
     /** Glow follows a real session even while its pill is hidden or its paused-card timeout has elapsed. */
@@ -216,10 +222,16 @@ public final class MediaSource {
     }
 
     private Session pickSession(long now, boolean forGlow) {
+        return pickSession(now, forGlow, null);
+    }
+
+    /** Finds the best eligible session other than the app already in the foreground. */
+    private Session pickSession(long now, boolean forGlow, String excludedPackage) {
         Session playing = null;
         Session paused = null;
         for (Session s : sessions.values()) {
-            if (s.blockedByRecording() || !s.hasContent()) {
+            if (s.blockedByRecording() || !s.hasContent()
+                    || (excludedPackage != null && excludedPackage.equals(s.controller.getPackageName()))) {
                 continue;
             }
             if (s.isPlaying()) {

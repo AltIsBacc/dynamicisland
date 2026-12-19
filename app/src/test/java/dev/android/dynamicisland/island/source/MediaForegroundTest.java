@@ -5,6 +5,7 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.media.session.MediaController;
+import android.media.session.PlaybackState;
 import android.os.Handler;
 import android.os.Looper;
 import dev.android.dynamicisland.island.model.IslandItem;
@@ -73,6 +74,17 @@ public class MediaForegroundTest {
         assertEquals(Collections.singleton(PLAYER), result.packages);
     }
 
+    private void assertShownBackground(Snapshot result, String pkg) {
+        assertEquals(1, result.cards.size());
+        IslandItem card = result.cards.get(0);
+        assertEquals(pkg, card.packageName);
+        assertEquals("media:" + pkg, card.key);
+        assertEquals("Background song", card.title.toString());
+        assertTrue(card.playing);
+        assertTrue(result.hidden.isEmpty());
+        assertEquals(Collections.singleton(pkg), result.packages);
+    }
+
     private void assertShown(Snapshot result, String title) {
         assertEquals(1, result.cards.size());
         IslandItem card = result.cards.get(0);
@@ -109,6 +121,35 @@ public class MediaForegroundTest {
         assertShown(collect(OTHER, true), "Song");
         advance(RETRY_MS * 2);
         assertEquals(baseline, changes.get());
+    }
+
+    @Test
+    public void foregroundSessionPauseAndResumeKeepsBackgroundPlaybackVisible() throws Exception {
+        String backgroundPackage = "com.background.music";
+        String focusedPackage = "com.focused.music";
+        MediaController background = MediaRecordingTest.controller(app, backgroundPackage, 0, "Background song");
+        MediaController focused = MediaRecordingTest.controller(app, focusedPackage, 0, "Focused song");
+        shadowOf(focused).setPlaybackState(new PlaybackState.Builder()
+                .setState(PlaybackState.STATE_PAUSED, 4000, 0).build());
+        source.sync(List.of(background, focused));
+        shadowOf(Looper.getMainLooper()).idle();
+
+        Map<?, ?> sessions = ReflectionHelpers.getField(source, "sessions");
+        MediaController.Callback focusedCallback =
+                (MediaController.Callback) sessions.get(focused.getSessionToken());
+        assertNotNull(focusedCallback);
+
+        focusedCallback.onPlaybackStateChanged(new PlaybackState.Builder()
+                .setState(PlaybackState.STATE_PLAYING, 4000, 1).build());
+        assertShownBackground(collect(focusedPackage, true), backgroundPackage);
+
+        focusedCallback.onPlaybackStateChanged(new PlaybackState.Builder()
+                .setState(PlaybackState.STATE_PAUSED, 5000, 0).build());
+        assertShownBackground(collect(focusedPackage, true), backgroundPackage);
+
+        focusedCallback.onPlaybackStateChanged(new PlaybackState.Builder()
+                .setState(PlaybackState.STATE_PLAYING, 5000, 1).build());
+        assertShownBackground(collect(focusedPackage, true), backgroundPackage);
     }
 
     @Test public void pausedGlowFollowsTheSessionAfterItsCardTimeoutButNotAfterItsRemoval() throws Exception {

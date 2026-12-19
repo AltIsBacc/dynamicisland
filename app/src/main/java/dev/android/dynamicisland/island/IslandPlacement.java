@@ -368,6 +368,13 @@ final class IslandPlacement implements Choreographer.FrameCallback {
     // ---- geometry ------------------------------------------------------------------------------
 
     void onWindowConfigurationChanged() {
+        if (window == null) {
+            return;
+        }
+        if (rotationTransition.observeRotation(window.rotation())) {
+            startRotationHandoff();
+            return;
+        }
         updateGeometry();
     }
 
@@ -379,10 +386,6 @@ final class IslandPlacement implements Choreographer.FrameCallback {
 
     void updateGeometry() {
         if (window == null) {
-            return;
-        }
-        if (rotationTransition.observeRotation(window.rotation())) {
-            startRotationHandoff();
             return;
         }
         if (rotationTransition.inProgress()) {

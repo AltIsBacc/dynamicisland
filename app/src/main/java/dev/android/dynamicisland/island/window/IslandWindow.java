@@ -117,10 +117,11 @@ public final class IslandWindow {
 
         root = new Root(context, listener);
         root.laidOut = this::onRootLaidOut;
-        root.fallback = transitionLayer;
+        root.fallback = view;
         root.setClipChildren(false);
         turner = new Turner(context);
         turner.setClipChildren(false);
+        root.fallbackTransform = turner;
         turner.addView(transitionLayer, matchParent());
         root.addView(turner, matchParent());
 
@@ -737,6 +738,7 @@ public final class IslandWindow {
         private final Listener listener;
         /** Island view for touches outside the moved frame (the pills stay at the camera while cards are open). */
         View fallback;
+        View fallbackTransform;
         private boolean fallbackGesture;
         private final Matrix touchInverse = new Matrix();
 
@@ -769,7 +771,9 @@ public final class IslandWindow {
         private boolean dispatchToFallback(MotionEvent ev) {
             MotionEvent mapped = MotionEvent.obtain(ev);
             try {
-                if (fallback.getParent() instanceof View) {
+                if (fallbackTransform != null) {
+                    if (fallbackTransform.getMatrix().invert(touchInverse)) mapped.transform(touchInverse);
+                } else if (fallback.getParent() instanceof View) {
                     View parent = (View) fallback.getParent();
                     if (parent.getMatrix().invert(touchInverse)) mapped.transform(touchInverse);
                 }

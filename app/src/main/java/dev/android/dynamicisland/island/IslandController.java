@@ -533,7 +533,7 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
 
     @Override
     public void onWindowConfigurationChanged() {
-        main.post(placement::updateGeometry);
+        main.post(placement::onWindowConfigurationChanged);
         // the wallpaper colours reach the island as a configuration change: the system accent may have moved
         main.post(() -> {
             if (ModuleSettings.accentSystem() && ModuleSettings.refreshSystemAccent(ctx)) requestRefresh();
@@ -543,6 +543,11 @@ public final class IslandController implements IslandHost, IslandWindow.Listener
     @Override
     public void onWindowInsetsChanged() {
         placement.updateGeometry();
+    }
+
+    @Override
+    public void onWindowDetached() {
+        placement.onWindowDetached();
     }
 
     // ---- refresh -------------------------------------------------------------------------------

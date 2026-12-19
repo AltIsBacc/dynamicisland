@@ -23,6 +23,7 @@ import dev.android.dynamicisland.island.view.IslandView;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
 import java.lang.reflect.Field;
+import java.util.function.BooleanSupplier;
 
 /**
  * The overlay window that hosts the island: a {@code TYPE_STATUS_BAR_SUB_PANEL} window inside the
@@ -54,8 +55,11 @@ public final class IslandWindow {
     private final WindowManager windowManager;
     private final WindowManager.LayoutParams params;
     private final Root root;
+    private final Listener listener;
     /** Holds the island's layers; turned a quarter when the island sits at a camera on the side (see {@link #setSideways}). */
     private final Turner turner;
+    /** Keeps the rotation handoff transform local to the turned island, including its cards and blur. */
+    private final FrameLayout transitionLayer;
     private final BlurLayer blur;
     private final FrameLayout remoteLayer;
     private float openDx, openDy;
@@ -81,6 +85,7 @@ public final class IslandWindow {
     /** Whether the root view has been added to the WindowManager. */
     private boolean added;
     private boolean watchingOutside;
+    private boolean rotationHandoff;
     private int requestedHeight;
 
     /** Callbacks for changes the window cannot handle itself. */
@@ -88,11 +93,14 @@ public final class IslandWindow {
         void onWindowConfigurationChanged();
 
         void onWindowInsetsChanged();
+
+        default void onWindowDetached() { }
     }
 
     public IslandWindow(Context systemUiContext, IslandHost host, Listener listener) {
         context = createWindowContext(systemUiContext);
         windowManager = context.getSystemService(WindowManager.class);
+        this.listener = listener;
 
         view = new IslandView(context, host);
         view.setMaterialCaptureRefresh(()->{if(materialCapture!=null)materialCapture.refresh();});
@@ -101,16 +109,19 @@ public final class IslandWindow {
         remoteLayer = new ActivityRemoteLayer(context,view);
         remoteLayer.setClipChildren(false);
         view.setRemoteLayer(remoteLayer);
+        transitionLayer = new FrameLayout(context);
+        transitionLayer.setClipChildren(false);
+        transitionLayer.addView(blur, matchParent());
+        transitionLayer.addView(view, matchParent());
+        transitionLayer.addView(remoteLayer, matchParent());
 
         root = new Root(context, listener);
         root.laidOut = this::onRootLaidOut;
-        root.fallback = view;
+        root.fallback = transitionLayer;
         root.setClipChildren(false);
         turner = new Turner(context);
         turner.setClipChildren(false);
-        turner.addView(blur, matchParent());
-        turner.addView(view, matchParent());
-        turner.addView(remoteLayer, matchParent());
+        turner.addView(transitionLayer, matchParent());
         root.addView(turner, matchParent());
 
         params = createLayoutParams();
@@ -172,6 +183,9 @@ public final class IslandWindow {
     }
 
     void detach() {
+        if (listener != null) listener.onWindowDetached();
+        setRotationHandoff(false);
+        setRotationTransition(0f, 1f, 1f, 1f, 1f, 0f);
         if (materialCapture != null) { materialCapture.destroy(); materialCapture = null; }
         if (pillSampler != null) {
             pillSampler.destroy();
@@ -409,12 +423,70 @@ public final class IslandWindow {
 
     /** Call when the island's shape changed; re-reads the touchable region on the next frame. */
     public void invalidateTouchRegion() {
+        if (rotationHandoff) {
+            if (!touchRegion.isEmpty()) {
+                touchRegion.setEmpty();
+                root.invalidate();
+            }
+            return;
+        }
         view.getTouchRegion(latestRegion);
         if (side != SIDE_NONE) toWindow(latestRegion);
         if (!latestRegion.equals(touchRegion)) {
             touchRegion.set(latestRegion);
             root.invalidate();
         }
+    }
+
+    /** Keeps touches out of the island until the new placement has fully entered. */
+    public void setRotationHandoff(boolean active) {
+        if (rotationHandoff == active) return;
+        rotationHandoff = active;
+        if (active) {
+            touchRegion.setEmpty();
+            root.invalidate();
+        } else {
+            invalidateTouchRegion();
+        }
+    }
+
+    /** Applies transition-only motion to the visual group and blur only to the custom-drawn inner content. */
+    public void setRotationTransition(float translationY, float scale, float alpha,
+            float contentAlpha, float contentScale, float contentBlurPx) {
+        transitionLayer.setPivotX(view.rotationTransitionPivotX());
+        transitionLayer.setPivotY(view.rotationTransitionPivotY());
+        transitionLayer.setTranslationY(translationY);
+        transitionLayer.setScaleX(scale);
+        transitionLayer.setScaleY(scale);
+        transitionLayer.setAlpha(alpha);
+        view.setRotationContentTransition(contentAlpha, contentScale, contentBlurPx);
+    }
+
+    public void prepareRotationContentBlur() {
+        view.prepareRotationContentBlur();
+    }
+
+    public void runAfterLayoutSettled(BooleanSupplier stillCurrent, Runnable action) {
+        root.postOnAnimation(new Runnable() {
+            @Override
+            public void run() {
+                if (!added || !stillCurrent.getAsBoolean()) return;
+                if (layoutReached()) {
+                    action.run();
+                } else {
+                    root.postOnAnimation(this);
+                }
+            }
+        });
+    }
+
+    private boolean layoutReached() {
+        Rect screen = windowBounds();
+        int wantedWidth = params.width == ViewGroup.LayoutParams.MATCH_PARENT ? screen.width() : params.width;
+        int wantedHeight = params.height == ViewGroup.LayoutParams.MATCH_PARENT ? screen.height() : params.height;
+        return root.getWidth() > 0 && root.getHeight() > 0
+                && Math.abs(root.getWidth() - wantedWidth) <= 1
+                && Math.abs(root.getHeight() - wantedHeight) <= 1;
     }
 
     private void pushLayout() {

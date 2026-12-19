@@ -1,12 +1,19 @@
 package dev.android.dynamicisland.island;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Handler;
+import android.os.SystemClock;
+import android.view.Choreographer;
 import android.view.DisplayCutout;
 import android.view.View;
+import android.view.animation.PathInterpolator;
 import dev.android.dynamicisland.island.feedback.AudioLevels;
+import dev.android.dynamicisland.island.graphics.Easing;
 import dev.android.dynamicisland.island.graphics.Spring;
 import dev.android.dynamicisland.island.view.IslandHost;
 import dev.android.dynamicisland.island.view.IslandView;
@@ -25,7 +32,7 @@ import java.util.Set;
  * geometry in step with the display and decides from the System UI state whether the island may be
  * visible at all.
  */
-final class IslandPlacement {
+final class IslandPlacement implements Choreographer.FrameCallback {
     /** If the status bar never reports attaching, the window is created without it after this long. */
     private static final long WINDOW_FALLBACK_MS = 15_000L;
     /** After unlocking, the island stays hidden this long and then reveals itself with an animation. */
@@ -55,6 +62,17 @@ final class IslandPlacement {
     private static final float MIN_EXIT_TARGET_HEIGHT_DP = 30.0f;
     private static final float FALLBACK_CENTER_Y_PORTRAIT_DP = 22.0f;
     private static final float FALLBACK_CENTER_Y_LANDSCAPE_DP = 15.0f;
+    private static final float ROTATION_OFFSET_DP = 48.0f;
+    private static final long ROTATION_EXIT_MS = 180L;
+    private static final long ROTATION_EXIT_FADE_DELAY_MS = 90L;
+    private static final long ROTATION_EXIT_FADE_MS = 90L;
+    private static final long ROTATION_CONTENT_EXIT_MS = 90L;
+    private static final long ROTATION_CONTENT_IN_DELAY_MS = 110L;
+    private static final long ROTATION_CONTENT_IN_MS = 220L;
+    private static final long ROTATION_ISLAND_ALPHA_IN_MS = 100L;
+    private static final PathInterpolator ROTATION_EXIT_CURVE = new PathInterpolator(0.32f, 0f, 0.67f, 0f);
+    private static final PathInterpolator ROTATION_EXIT_FADE_CURVE = new PathInterpolator(0.42f, 0f, 1f, 1f);
+    private static final PathInterpolator ROTATION_CONTENT_IN_CURVE = new PathInterpolator(0.2f, 0f, 0f, 1f);
 
     private final Context ctx;
     private final float density;
@@ -64,6 +82,8 @@ final class IslandPlacement {
     private final ExitAnimationBridge exit;
     private final StatusBarIconFader fader;
     private final AudioLevels audio;
+    private final RotationTransitionState rotationTransition = new RotationTransitionState();
+    private final Choreographer choreographer = Choreographer.getInstance();
 
     // Null until the status bar exists.
     private View statusBarView;
@@ -83,6 +103,21 @@ final class IslandPlacement {
     private boolean revealPending;
 
     private int neededHeight;
+    private boolean geometryPending;
+    private ValueAnimator rotationAnimator;
+    private ValueAnimator rotationContentAnimator;
+    private Spring rotationSpring;
+    private long activeRotationGeneration;
+    private long rotationStartedAt;
+    private long lastRotationFrameNanos;
+    private float rotationY;
+    private float rotationScale = 1.0f;
+    private float rotationAlpha = 1.0f;
+    private float rotationContentAlpha = 1.0f;
+    private float rotationContentScale = 1.0f;
+    private float rotationContentBlurPx;
+    private boolean rotationSpringDone;
+    private boolean rotationContentDone;
     private float centerYPortrait = -1.0f;
     private float centerYLandscape = -1.0f;
     /** The turned island's centre, in from the edge with the camera (its own upright y). */
@@ -186,6 +221,7 @@ final class IslandPlacement {
             window = new IslandWindow(ctx, host, windowListener);
             view = window.view;
             window.setShown(false);
+            rotationTransition.observeRotation(window.rotation());
             updateGeometry();
             window.attach();
             if (!window.isAdded()) {
@@ -331,7 +367,32 @@ final class IslandPlacement {
 
     // ---- geometry ------------------------------------------------------------------------------
 
+    void onWindowConfigurationChanged() {
+        updateGeometry();
+    }
+
+    void onWindowDetached() {
+        if (!rotationTransition.inProgress()) return;
+        cancelRotationAnimations();
+        resetRotationTransition(activeRotationGeneration);
+    }
+
     void updateGeometry() {
+        if (window == null) {
+            return;
+        }
+        if (rotationTransition.observeRotation(window.rotation())) {
+            startRotationHandoff();
+            return;
+        }
+        if (rotationTransition.inProgress()) {
+            geometryPending = true;
+            return;
+        }
+        applyGeometry();
+    }
+
+    private void applyGeometry() {
         if (window == null) {
             return;
         }
@@ -389,6 +450,241 @@ final class IslandPlacement {
         applyWindowHeight();
         updateSuppression();
         pushExitTargets(false);
+    }
+
+    private void startRotationHandoff() {
+        long generation = rotationTransition.generation();
+        activeRotationGeneration = generation;
+        cancelRotationAnimations();
+        geometryPending = false;
+        if (window == null || view == null || !window.isAdded()) {
+            applyGeometry();
+            resetRotationTransition(generation);
+            return;
+        }
+        window.setRotationHandoff(true);
+        window.prepareRotationContentBlur();
+        animateRotationExit(generation);
+    }
+
+    private void animateRotationExit(long generation) {
+        float fromY = rotationY;
+        float fromScale = rotationScale;
+        float fromAlpha = rotationAlpha;
+        float fromContentAlpha = rotationContentAlpha;
+        float fromContentScale = rotationContentScale;
+        float fromContentBlur = rotationContentBlurPx;
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        rotationAnimator = animator;
+        animator.setDuration(Spring.paced(ROTATION_EXIT_MS));
+        animator.addUpdateListener(valueAnimator -> {
+            if (!rotationTransition.isCurrent(generation)) return;
+            if (window == null || !window.isAdded()) {
+                cancelRotationAnimations();
+                resetRotationTransition(generation);
+                return;
+            }
+            long elapsed = valueAnimator.getCurrentPlayTime();
+            float t = Math.min(1f, elapsed / (float) Spring.paced(ROTATION_EXIT_MS));
+            float movement = ROTATION_EXIT_CURVE.getInterpolation(t);
+            long fadeStart = Spring.paced(ROTATION_EXIT_FADE_DELAY_MS);
+            float fadeProgress = elapsed <= fadeStart ? 0f : Math.min(1f,
+                    (elapsed - fadeStart) / (float) Spring.paced(ROTATION_EXIT_FADE_MS));
+            float fade = ROTATION_EXIT_FADE_CURVE.getInterpolation(fadeProgress);
+            float contentProgress = Math.min(1f, elapsed / (float) Spring.paced(ROTATION_CONTENT_EXIT_MS));
+            contentProgress = Easing.easeOutCubic(contentProgress);
+            rotationY = lerp(fromY, -ROTATION_OFFSET_DP * density, movement);
+            rotationScale = lerp(fromScale, 0.88f, movement);
+            rotationAlpha = fromAlpha * (1f - fade);
+            rotationContentAlpha = fromContentAlpha * (1f - contentProgress);
+            rotationContentScale = lerp(fromContentScale, 0.85f, contentProgress);
+            rotationContentBlurPx = lerp(fromContentBlur, 4f, contentProgress);
+            applyRotationTransition();
+        });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (rotationAnimator == animator) rotationAnimator = null;
+                if (!rotationTransition.isCurrent(generation)) return;
+                rotationY = -ROTATION_OFFSET_DP * density;
+                rotationScale = 0.88f;
+                rotationAlpha = 0f;
+                rotationContentAlpha = 0f;
+                rotationContentScale = 0.85f;
+                rotationContentBlurPx = 4f;
+                applyRotationTransition();
+                refreshRotationGeometry(generation);
+            }
+        });
+        animator.start();
+    }
+
+    private void refreshRotationGeometry(long generation) {
+        if (!rotationTransition.isCurrent(generation)) return;
+        if (window == null || !window.isAdded()) {
+            cancelRotationAnimations();
+            resetRotationTransition(generation);
+            return;
+        }
+        rotationTransition.setPhase(generation, RotationTransitionState.Phase.WAITING_FOR_LAYOUT);
+        geometryPending = false;
+        applyGeometry();
+        window.runAfterLayoutSettled(() -> {
+            if (!rotationTransition.isCurrent(generation)) return false;
+            if (window == null || !window.isAdded()) {
+                cancelRotationAnimations();
+                resetRotationTransition(generation);
+                return false;
+            }
+            return true;
+        }, () -> {
+            if (geometryPending) {
+                refreshRotationGeometry(generation);
+            } else {
+                startRotationEntrance(generation);
+            }
+        });
+    }
+
+    private void startRotationEntrance(long generation) {
+        if (!rotationTransition.isCurrent(generation) || window == null || !window.isAdded()) return;
+        rotationTransition.setPhase(generation, RotationTransitionState.Phase.ENTERING);
+        rotationSpring = new Spring(0f, 0.283f, 0.846f).setValueThreshold(0.001f);
+        rotationSpring.animateTo(1f);
+        rotationStartedAt = SystemClock.uptimeMillis();
+        lastRotationFrameNanos = 0L;
+        rotationSpringDone = false;
+        rotationContentDone = false;
+
+        rotationY = -ROTATION_OFFSET_DP * density;
+        rotationScale = 0.88f;
+        rotationAlpha = 0f;
+        rotationContentAlpha = 0f;
+        rotationContentScale = 0.9f;
+        rotationContentBlurPx = 4f;
+        applyRotationTransition();
+
+        ValueAnimator content = ValueAnimator.ofFloat(0f, 1f);
+        rotationContentAnimator = content;
+        content.setStartDelay(Spring.paced(ROTATION_CONTENT_IN_DELAY_MS));
+        content.setDuration(Spring.paced(ROTATION_CONTENT_IN_MS));
+        content.setInterpolator(ROTATION_CONTENT_IN_CURVE);
+        content.addUpdateListener(animator -> {
+            if (!rotationTransition.isCurrent(generation)) return;
+            float progress = (float) animator.getAnimatedValue();
+            rotationContentAlpha = progress;
+            rotationContentScale = lerp(0.9f, 1f, progress);
+            rotationContentBlurPx = 4f * (1f - progress);
+            applyRotationTransition();
+        });
+        content.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (rotationContentAnimator == content) rotationContentAnimator = null;
+                if (!rotationTransition.isCurrent(generation)) return;
+                rotationContentAlpha = 1f;
+                rotationContentScale = 1f;
+                rotationContentBlurPx = 0f;
+                rotationContentDone = true;
+                applyRotationTransition();
+                finishRotationEntranceIfReady(generation);
+            }
+        });
+        content.start();
+        choreographer.postFrameCallback(this);
+    }
+
+    @Override
+    public void doFrame(long frameTimeNanos) {
+        long generation = activeRotationGeneration;
+        if (!rotationTransition.isCurrent(generation)) return;
+        if (window == null || !window.isAdded()) {
+            cancelRotationAnimations();
+            resetRotationTransition(generation);
+            return;
+        }
+        float dt = lastRotationFrameNanos == 0L ? 1f / 60f
+                : Math.max(0f, (frameTimeNanos - lastRotationFrameNanos) / 1_000_000_000f);
+        lastRotationFrameNanos = frameTimeNanos;
+        boolean moving = rotationSpring.step(dt);
+        float progress = rotationSpring.value();
+        rotationY = -ROTATION_OFFSET_DP * density * (1f - progress);
+        rotationScale = lerp(0.88f, 1f, progress);
+        float alphaProgress = Math.min(1f, (SystemClock.uptimeMillis() - rotationStartedAt)
+                / (float) Spring.paced(ROTATION_ISLAND_ALPHA_IN_MS));
+        rotationAlpha = alphaProgress;
+        applyRotationTransition();
+        if (moving) {
+            choreographer.postFrameCallback(this);
+        } else {
+            rotationSpringDone = true;
+            rotationY = 0f;
+            rotationScale = 1f;
+            rotationAlpha = 1f;
+            applyRotationTransition();
+            finishRotationEntranceIfReady(generation);
+        }
+    }
+
+    private void finishRotationEntranceIfReady(long generation) {
+        if (!rotationTransition.isCurrent(generation) || !rotationSpringDone || !rotationContentDone) return;
+        if (geometryPending) {
+            rotationY = -ROTATION_OFFSET_DP * density;
+            rotationScale = 0.88f;
+            rotationAlpha = 0f;
+            rotationContentAlpha = 0f;
+            rotationContentScale = 0.9f;
+            rotationContentBlurPx = 4f;
+            applyRotationTransition();
+            refreshRotationGeometry(generation);
+            return;
+        }
+        resetRotationTransition(generation);
+    }
+
+    private void resetRotationTransition(long generation) {
+        if (!rotationTransition.isCurrent(generation)) return;
+        choreographer.removeFrameCallback(this);
+        rotationSpring = null;
+        rotationY = 0f;
+        rotationScale = 1f;
+        rotationAlpha = 1f;
+        rotationContentAlpha = 1f;
+        rotationContentScale = 1f;
+        rotationContentBlurPx = 0f;
+        rotationTransition.finish(generation);
+        if (window != null) {
+            window.setRotationTransition(0f, 1f, 1f, 1f, 1f, 0f);
+            window.setRotationHandoff(false);
+        }
+    }
+
+    private void applyRotationTransition() {
+        if (window != null) {
+            window.setRotationTransition(rotationY, rotationScale, rotationAlpha,
+                    rotationContentAlpha, rotationContentScale, rotationContentBlurPx);
+        }
+    }
+
+    private void cancelRotationAnimations() {
+        choreographer.removeFrameCallback(this);
+        if (rotationAnimator != null) {
+            rotationAnimator.removeAllUpdateListeners();
+            rotationAnimator.removeAllListeners();
+            rotationAnimator.cancel();
+            rotationAnimator = null;
+        }
+        if (rotationContentAnimator != null) {
+            rotationContentAnimator.removeAllUpdateListeners();
+            rotationContentAnimator.removeAllListeners();
+            rotationContentAnimator.cancel();
+            rotationContentAnimator = null;
+        }
+        rotationSpring = null;
+    }
+
+    private static float lerp(float from, float to, float progress) {
+        return from + ((to - from) * progress);
     }
 
     /**

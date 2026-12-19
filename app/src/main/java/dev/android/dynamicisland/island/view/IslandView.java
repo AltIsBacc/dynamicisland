@@ -178,6 +178,27 @@ public final class IslandView extends View implements Choreographer.FrameCallbac
         pillSamplingStateChanged = listener;
     }
 
+    public float rotationTransitionPivotX() {
+        return metrics.cx;
+    }
+
+    public float rotationTransitionPivotY() {
+        return metrics.cy;
+    }
+
+    public void setRotationContentTransition(float alpha, float scale, float blurPx) {
+        scene.rotationContentAlpha = alpha;
+        scene.rotationContentScale = scale;
+        scene.rotationContentBlurPx = blurPx;
+        invalidate();
+    }
+
+    public void prepareRotationContentBlur() {
+        if (isHardwareAccelerated() && !ModuleSettings.lowPerformance()) {
+            pillPainter.prepareRotationBlur();
+        }
+    }
+
     private void notifyPillSamplingVisibility() {
         if (pillSamplingStateChanged != null) pillSamplingStateChanged.run();
     }

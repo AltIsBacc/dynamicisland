@@ -44,6 +44,9 @@ final class Scene {
     float shade;
     /** The host fades the whole window surface itself for the pulled shade. */
     boolean surfaceFade;
+    float rotationContentAlpha = 1.0f;
+    float rotationContentScale = 1.0f;
+    float rotationContentBlurPx;
     /** The widest the pill has been since it appeared, kept when the user asked it not to shrink again. */
     float keptWidth;
 

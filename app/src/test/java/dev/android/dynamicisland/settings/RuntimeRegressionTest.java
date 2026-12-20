@@ -1,5 +1,8 @@
 package dev.android.dynamicisland.settings;
 
+import dev.android.dynamicisland.island.source.notifications.ProgressSource;
+import dev.android.dynamicisland.island.source.notifications.RuleSource;
+
 import static org.junit.Assert.*;
 import android.content.Context;
 import android.content.Intent;
@@ -13,7 +16,7 @@ import android.os.SystemClock;
 import de.robv.android.xposed.XSharedPreferences;
 import dev.android.dynamicisland.island.IslandText;
 import dev.android.dynamicisland.island.model.IslandItem;
-import dev.android.dynamicisland.island.source.HotspotSource;
+import dev.android.dynamicisland.island.source.system.HotspotSource;
 import java.io.File;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -142,8 +145,8 @@ public class RuntimeRegressionTest {
         Handler main=new Handler(Looper.getMainLooper());
         for(boolean rules:new boolean[]{false,true}) {
             java.util.concurrent.atomic.AtomicInteger changes=new java.util.concurrent.atomic.AtomicInteger();
-            Object source=rules ? new dev.android.dynamicisland.island.source.RuleSource(app,main,changes::incrementAndGet)
-                    : new dev.android.dynamicisland.island.source.ProgressSource(app,main,changes::incrementAndGet);
+            Object source=rules ? new RuleSource(app,main,changes::incrementAndGet)
+                    : new ProgressSource(app,main,changes::incrementAndGet);
             ShadowSystemClock.advanceBy(Duration.ofSeconds(1));
             ReflectionHelpers.callInstanceMethod(source,"notifyChanged");
             assertEquals(1,changes.get());
@@ -164,8 +167,7 @@ public class RuntimeRegressionTest {
     @Test public void changingOnlyTheDownloadActionMustReplaceTheCachedAction() throws Exception {
         Context app=RuntimeEnvironment.getApplication();
         SharedPreferences prefs=ModuleSettings.openStore(app);prefs.edit().clear().commit();ModuleSettings.configurePreview(prefs);
-        dev.android.dynamicisland.island.source.ProgressSource source=
-                new dev.android.dynamicisland.island.source.ProgressSource(app,new Handler(Looper.getMainLooper()),()->{});
+        ProgressSource source=new ProgressSource(app,new Handler(Looper.getMainLooper()),()->{});
         source.update(java.util.List.of(download(app,"Pause")));
         Map<String,IslandItem> before=ReflectionHelpers.getField(source,"items");
         assertEquals(1,before.size());

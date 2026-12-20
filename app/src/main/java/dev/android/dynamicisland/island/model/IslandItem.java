@@ -1,5 +1,7 @@
 package dev.android.dynamicisland.island.model;
 
+import dev.android.dynamicisland.island.source.system.charging.ChargingState;
+
 import android.app.PendingIntent;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;

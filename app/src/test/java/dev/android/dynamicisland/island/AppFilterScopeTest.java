@@ -7,7 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.model.IslandItem;
-import dev.android.dynamicisland.island.source.PromotedSource;
+import dev.android.dynamicisland.island.source.notifications.PromotedSource;
 import dev.android.dynamicisland.island.view.IslandView;
 import dev.android.dynamicisland.settings.AppFilter;
 import dev.android.dynamicisland.settings.ModuleSettings;

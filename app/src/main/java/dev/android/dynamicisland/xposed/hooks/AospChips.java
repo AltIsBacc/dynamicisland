@@ -1,7 +1,7 @@
 package dev.android.dynamicisland.xposed.hooks;
 
 import dev.android.dynamicisland.island.IslandController;
-import dev.android.dynamicisland.island.source.PromotedSource;
+import dev.android.dynamicisland.island.source.notifications.PromotedSource;
 import dev.android.dynamicisland.xposed.Refl;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.Diagnostics;

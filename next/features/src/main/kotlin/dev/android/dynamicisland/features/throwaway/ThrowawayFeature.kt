@@ -1,4 +1,4 @@
-package com.dynamicisland.features.throwaway
+package dev.android.dynamicisland.features.throwaway
 
 /** Marker for the throwaway feature used to prove the mirrored test layout. */
 object ThrowawayFeature {

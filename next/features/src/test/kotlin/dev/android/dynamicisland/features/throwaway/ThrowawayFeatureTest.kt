@@ -1,4 +1,4 @@
-package com.dynamicisland.features.throwaway
+package dev.android.dynamicisland.features.throwaway
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

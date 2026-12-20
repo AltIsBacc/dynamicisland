@@ -2,8 +2,8 @@ import os
 import sys
 
 ROOT = os.path.join("next", "features", "src")
-MAIN = os.path.join(ROOT, "main", "kotlin", "com", "dynamicisland", "features")
-TEST = os.path.join(ROOT, "test", "kotlin", "com", "dynamicisland", "features")
+MAIN = os.path.join(ROOT, "main", "kotlin", "dev", "android", "dynamicisland", "features")
+TEST = os.path.join(ROOT, "test", "kotlin", "dev", "android", "dynamicisland", "features")
 
 
 def feature_dirs(base):

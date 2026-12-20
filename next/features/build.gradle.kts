@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.dynamicisland.features"
+    namespace = "dev.android.dynamicisland.features"
     compileSdk = 36
     defaultConfig {
         minSdk = 35

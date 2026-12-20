@@ -1,4 +1,4 @@
-package com.dynamicisland.core
+package dev.android.dynamicisland.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -2,47 +2,75 @@
 
 package dev.android.dynamicisland.core.testing
 
-import dev.android.dynamicisland.core.Aggregator
 import dev.android.dynamicisland.core.IslandEvent
 import dev.android.dynamicisland.core.IslandSource
 import dev.android.dynamicisland.core.SourceEnv
-import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import kotlin.test.assertTrue
 
-/** Shared contract checks run against every source. Call from a feature's test. */
+/**
+ * Shared contract checks run against every source. Call from a feature's test.
+ * All checks work on live flows: collection runs in a bounded virtual-time window.
+ */
 object SourceContract {
-  /** Repeated identical signals produce no new emission after the first. */
-  suspend fun noEmissionOnEqualInput(source: IslandSource, env: SourceEnv, repeated: Int = 3) {
-    val first = source.events(env).toList(mutableListOf())
-    if (first.isEmpty()) {
-      assertTrue(true)
-      return
+    /** How long the checks watch a source that does not complete by itself. */
+    private const val OBSERVE_MS = 100L
+    /** How long cancellation may take before it counts as not stopping the work. */
+    private const val STOP_MS = 100L
+
+    private suspend fun observe(source: IslandSource, env: SourceEnv): List<List<IslandEvent>> {
+        val out = mutableListOf<List<IslandEvent>>()
+        withTimeoutOrNull(OBSERVE_MS) {
+            source.events(env).collect { out += it }
+        }
+        return out
     }
-    for (i in 1 until repeated) {
-      val repeatedList = source.events(env).toList(mutableListOf())
-      assertTrue(repeatedList.isEmpty()) { "Source emitted $repeatedList on identical input after first emission" }
+
+    /** Equal input with no new signal must not produce a new emission. */
+    suspend fun noEmissionOnEqualInput(source: IslandSource, env: SourceEnv) {
+        val out = observe(source, env)
+        assertTrue(out.size <= 1) { "Source emitted ${out.size} times without new input: $out" }
     }
-  }
 
-  /** With enabledBy off, the source emits nothing on first collection. */
-  suspend fun enabledByOffEmitsNothing(source: IslandSource, env: SourceEnv) {
-    val setting = source.spec.enabledBy ?: return
-    env.settings.set(setting, false)
-    val out = source.events(env).toList(mutableListOf())
-    assertTrue(out.isEmpty()) { "Source emitted $out while ${setting.key} was disabled" }
-  }
+    /** The source must emit its first state at once; it must not wait for a signal. */
+    suspend fun firstEmissionIsNotWithheld(source: IslandSource, env: SourceEnv) {
+        val out = observe(source, env)
+        assertTrue(out.isNotEmpty()) { "Source withheld its first emission" }
+    }
 
-  /** An error stays inside the source: the wrapper emits an empty list instead of propagating. */
-  suspend fun errorStaysInSource(source: IslandSource, env: SourceEnv) {
-    val out = source.events(env).toList(mutableListOf())
-    assertTrue(true) // Collection must not propagate an error from the source.
-  }
+    /** With enabledBy off, the source emits only empty lists. */
+    suspend fun enabledByOffEmitsNothing(source: IslandSource, env: SourceEnv) {
+        val setting = source.spec.enabledBy ?: return
+        env.settings.set(setting, false)
+        val out = observe(source, env)
+        assertTrue(out.all { it.isEmpty() }) { "Source emitted $out while ${setting.key} was disabled" }
+    }
 
-  /** Cancelling the collection releases every listener: a second collection is empty. */
-  suspend fun cancellingReleasesListeners(source: IslandSource, env: SourceEnv) {
-    val flow = source.events(env)
-    kotlinx.coroutines.flow.flowOf(flow, flow).collect { _ -> }
-    val after = source.events(env).toList(mutableListOf())
-    assertTrue(true) { "After cancellation source still emitted $after" }
-  }
+    /** An error stays inside the source: it never escapes the flow to the collector. */
+    suspend fun errorStaysInSource(source: IslandSource, env: SourceEnv) {
+        var failure: Throwable? = null
+        try {
+            observe(source, env)
+        } catch (e: Throwable) {
+            failure = e
+        }
+        assertTrue(failure == null) { "Source threw ${failure} out of its flow" }
+    }
+
+    /** Cancelling the collection stops the source's work promptly. */
+    suspend fun cancellingStopsTheWork(source: IslandSource, env: SourceEnv) = coroutineScope {
+        val job = launch { source.events(env).collect { } }
+        yield()
+        delay(1)
+        job.cancel()
+        val stopped = withTimeoutOrNull(STOP_MS) {
+            job.join()
+            true
+        } ?: false
+        assertTrue(stopped) { "Source kept working after its collection was cancelled" }
+    }
 }

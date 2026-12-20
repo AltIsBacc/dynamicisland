@@ -2,15 +2,19 @@ package dev.android.dynamicisland.core
 
 import dev.android.dynamicisland.core.testing.FakeClock
 import dev.android.dynamicisland.core.testing.FakeSettings
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -39,18 +43,29 @@ class AggregatorTest {
 
         val merged = agg.events().first { it.isNotEmpty() }
 
-        assertEquals(listOf(event), merged)
+        assertEquals(listOf(event.copy(source = SourceId("live"))), merged)
     }
 
     @Test
     fun errorInOneSourceDoesNotStopOthers() = runTest {
+        val later = IslandEvent(EventKey("k2", "o"), object : Content {})
+        val liveEvents = MutableSharedFlow<List<IslandEvent>>(extraBufferCapacity = 1)
         val broken = FakeSource(SourceSpec(SourceId("broken")), flow { throw RuntimeException("boom") })
-        val live = FakeSource(SourceSpec(SourceId("live")), flowOf(listOf(event)))
+        val live = FakeSource(SourceSpec(SourceId("live")), liveEvents)
         val agg = Aggregator(listOf(broken, live), TestEnv())
 
-        val merged = agg.events().first { it.isNotEmpty() }
+        val received = async { agg.events().filter { it.isNotEmpty() }.take(2).toList() }
+        // The live source stays quiet until the broken source has failed.
+        while (agg.errorCounter.count(SourceId("broken")) == 0) yield()
+        assertEquals(1, agg.engineStats.errors.get())
 
-        assertEquals(listOf(event), merged)
+        // Both events sent after the error must still reach the merged flow.
+        liveEvents.emit(listOf(event))
+        liveEvents.emit(listOf(later))
+
+        val tagged = event.copy(source = SourceId("live"))
+        val taggedLater = later.copy(source = SourceId("live"))
+        assertEquals(listOf(listOf(tagged), listOf(taggedLater)), received.await())
         assertEquals(1, agg.errorCounter.count(SourceId("broken")))
         assertEquals(1, agg.engineStats.errors.get())
     }

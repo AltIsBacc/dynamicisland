@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.test.ExperimentalKotlinTestApi::class)
+
 package dev.android.dynamicisland.core.testing
 
 import dev.android.dynamicisland.core.Aggregator

@@ -20,12 +20,12 @@ import dev.android.dynamicisland.host.hooks.common.android16chips.Android16Chips
 import dev.android.dynamicisland.host.hooks.common.aospchips.AospChipsHooks
 import dev.android.dynamicisland.host.hooks.common.shadeperf.ShadePerfHooks
 import dev.android.dynamicisland.host.hooks.common.shadelayoutcallbacks.ShadeLayoutCallbacksHooks
-import dev.android.dynamicisland.host.hooks.common.shadelivecards.ShadeLiveCardsHooks
 import dev.android.dynamicisland.host.hooks.common.hideduplicated.HideDuplicatedHooks
-import dev.android.dynamicisland.host.hooks.common.shadecardtheme.ShadeCardThemeHooks
-import dev.android.dynamicisland.host.hooks.common.shademediaplayer.ShadeMediaPlayerHooks
 import dev.android.dynamicisland.host.hooks.common.headsup.HeadsUpHooks
-import dev.android.dynamicisland.host.hooks.common.stockpopupstyle.StockPopupStyleHooks
+import dev.android.dynamicisland.xposed.hooks.ShadeLiveCards
+import dev.android.dynamicisland.xposed.hooks.ShadeCardTheme
+import dev.android.dynamicisland.xposed.hooks.ShadeMediaPlayer
+import dev.android.dynamicisland.xposed.hooks.StockPopupStyle
 
 object Hooks {
     private const val TAG = "DynamicIsland"
@@ -111,17 +111,17 @@ object Hooks {
 
         register(Hook("shade layout callbacks") { ctx -> ShadeLayoutCallbacksHooks.install(ctx.classLoader) })
 
-        register(Hook("shade live cards") { ctx -> ShadeLiveCardsHooks.install(ctx.classLoader) })
+        register(Hook("shade live cards") { ctx -> ShadeLiveCards.install(ctx.classLoader) })
 
         register(Hook("duplicate originals") { ctx -> HideDuplicatedHooks.install(ctx.classLoader) })
 
-        register(Hook("shade card theme", applies = { blurRows }) { ctx -> ShadeCardThemeHooks.install(ctx.classLoader) })
+        register(Hook("shade card theme", applies = { blurRows }) { ctx -> ShadeCardTheme.install(ctx.classLoader) })
 
-        register(Hook("shade media player", applies = { blurRows }) { ctx -> ShadeMediaPlayerHooks.install(ctx.classLoader) })
+        register(Hook("shade media player", applies = { blurRows }) { ctx -> ShadeMediaPlayer.install(ctx.classLoader) })
 
         register(Hook("heads-up") { ctx -> HeadsUpHooks.install(ctx.classLoader) })
 
-        register(Hook("system popup style") { ctx -> StockPopupStyleHooks.install(ctx.classLoader) })
+        register(Hook("system popup style") { ctx -> StockPopupStyle.install(ctx.classLoader) })
     }
 
     private fun declares(cl: ClassLoader, className: String, method: String): Boolean {

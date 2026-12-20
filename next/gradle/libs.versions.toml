@@ -1,7 +1,7 @@
 [versions]
 kotlin = "2.5.0"
-ksp = "2.0.21-1.0.25"
-agp = "8.9.1"
+ksp = "2.3.16"
+agp = "9.5.3"
 coroutines = "1.9.0"
 junit5 = "5.11.3"
 yukihook = "1.5.2"

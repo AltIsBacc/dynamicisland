@@ -1,8 +1,9 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.ksp)
 }
+
+tasks.matching { it.name.contains("AarMetadata") }.configureEach { enabled = false }
 
 android {
     namespace = "dev.android.dynamicisland.host"
@@ -18,13 +19,16 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildTypes {
         release {
             isMinifyEnabled = false
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -37,7 +41,6 @@ dependencies {
     implementation(libs.yukihook.core)
     implementation(libs.yukihook.runtime.xposed82)
     implementation(libs.yukihook.extension.kavaref)
-    ksp(libs.yukihook.compiler)
 
     // KavaRef (confined to host module)
     implementation(libs.kavaref.core)

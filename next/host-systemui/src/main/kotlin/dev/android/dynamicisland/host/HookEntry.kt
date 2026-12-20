@@ -1,12 +1,11 @@
 package dev.android.dynamicisland.host
 
-import com.highcapable.yukihookapi.hook.xposed.proxy.IYukiHookXposedInit
-import com.highcapable.yukihookapi.annotation.xposed.InjectYukiHookWithXposed
+import com.highcapable.yukihookapi.annotation.xposed.YukiHookXposed82Entry
+import com.highcapable.yukihookapi.hook.xposed.YukiHookXposedModule
 
-@InjectYukiHookWithXposed
-class HookEntry : IYukiHookXposedInit {
+@YukiHookXposed82Entry
+class HookEntry : YukiHookXposedModule {
     override fun onHook() {
         // Skeleton: real hook groups land in later phases.
-        // Keep YukiHook and KavaRef confined to this module.
     }
 }

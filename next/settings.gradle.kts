@@ -20,3 +20,4 @@ dependencyResolutionManagement {
 rootProject.name = "DynamicIslandNext"
 include(":core")
 include(":features")
+include(":host-systemui")

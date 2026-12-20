@@ -1,4 +1,4 @@
-package dev.android.dynamicisland.core.fakes
+package dev.android.dynamicisland.core.testing
 
 import dev.android.dynamicisland.core.Clock
 import kotlinx.coroutines.flow.MutableStateFlow

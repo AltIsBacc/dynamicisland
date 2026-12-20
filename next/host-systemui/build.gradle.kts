@@ -35,7 +35,7 @@ kotlin {
 
 val compileCompositionSamplingStubs = tasks.register<JavaCompile>("compileCompositionSamplingStubs") {
     source(file("../../tools/framework-stubs/android/view/CompositionSamplingListener.java"))
-    val sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "/workspace/homes/0f4479fe0be342b3ac8910ad/sdk"
+    val sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: error("Set ANDROID_HOME or ANDROID_SDK_ROOT")
     classpath = files("$sdk/platforms/android-37/android.jar")
     sourceCompatibility = android.compileOptions.sourceCompatibility.toString()
     targetCompatibility = android.compileOptions.targetCompatibility.toString()
@@ -94,7 +94,10 @@ dependencies {
 
     compileOnly(files("../../app/libs/xposed-api-82.jar"))
 
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit.jupiter)
 }
 
 apply(from = rootProject.file("gradle/localization.gradle"))
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    useJUnitPlatform()
+}

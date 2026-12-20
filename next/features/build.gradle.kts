@@ -1,10 +1,12 @@
+import org.gradle.api.tasks.testing.Test
+
 plugins {
     alias(libs.plugins.android.library)
 }
 
 android {
     namespace = "dev.android.dynamicisland.features"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         minSdk = 35
     }
@@ -25,5 +27,9 @@ dependencies {
     implementation(libs.kotlin.stdlib)
     implementation(libs.kotlinx.coroutines.core)
 
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit.jupiter)
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }

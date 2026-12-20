@@ -11,7 +11,7 @@ class Shadowing(private val specs: Map<SourceId, SourceSpec>) {
         for (id in active) {
             val spec = specs[id] ?: continue
             for (sup in spec.supersedes) {
-                val target = SourceId(sup)
+                val target = sup
                 if (target in active) result += target
             }
         }

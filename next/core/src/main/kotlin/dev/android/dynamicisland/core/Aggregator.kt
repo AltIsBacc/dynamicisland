@@ -6,10 +6,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
 /**
  * Merges every source's flow into one list of events.
@@ -21,6 +20,7 @@ class Aggregator(
     private val env: SourceEnv,
     private val errors: ErrorCounter = ErrorCounter(),
     private val shadowing: Shadowing = Shadowing(sources.associate { it.spec.id to it.spec }),
+    private val stats: EngineStats = EngineStats(),
 ) {
     fun events(): Flow<List<IslandEvent>> {
         if (sources.isEmpty()) return flowOf(emptyList())
@@ -33,9 +33,11 @@ class Aggregator(
                 source.spec.id to events
             }
             val shadowed = shadowing.shadowed(active)
-            tagged.flatMap { (id, events) ->
+            val merged = tagged.flatMap { (id, events) ->
                 if (id in shadowed) emptyList() else events
             }
+            stats.eventsReceived.addAndGet(merged.size)
+            merged
         }
     }
 
@@ -50,10 +52,16 @@ class Aggregator(
         }
         return base
             .distinctUntilChanged()
-            .catch { errors.record(source.spec.id); emit(emptyList()) }
+            .onStart { emit(emptyList<IslandEvent>()) }
+            .catch {
+                errors.record(source.spec.id)
+                stats.errors.incrementAndGet()
+                emit(emptyList())
+            }
     }
 
     val errorCounter: ErrorCounter get() = errors
+    val engineStats: EngineStats get() = stats
 }
 
 /**

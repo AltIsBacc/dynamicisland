@@ -8,5 +8,5 @@ data class SourceSpec(
     val id: SourceId,
     val enabledBy: Setting<Boolean>? = null,
     val readsForeground: Boolean = false,
-    val supersedes: Set<String> = emptySet(),
+    val supersedes: Set<SourceId> = emptySet(),
 )

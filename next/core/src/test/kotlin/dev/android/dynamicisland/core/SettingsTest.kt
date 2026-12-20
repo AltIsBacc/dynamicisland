@@ -1,6 +1,6 @@
 package dev.android.dynamicisland.core
 
-import dev.android.dynamicisland.core.fakes.FakeSettings
+import dev.android.dynamicisland.core.testing.FakeSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

@@ -11,7 +11,7 @@ class ShadowingTest {
     @Test
     fun supersededSourceShadowed() {
         val specs = mapOf(
-            a to SourceSpec(a, supersedes = setOf("b")),
+            a to SourceSpec(a, supersedes = setOf(b)),
             b to SourceSpec(b),
         )
         val sh = Shadowing(specs)
@@ -21,7 +21,7 @@ class ShadowingTest {
     @Test
     fun inactiveSupersederDoesNotShadow() {
         val specs = mapOf(
-            a to SourceSpec(a, supersedes = setOf("b")),
+            a to SourceSpec(a, supersedes = setOf(b)),
             b to SourceSpec(b),
         )
         val sh = Shadowing(specs)
@@ -31,7 +31,7 @@ class ShadowingTest {
     @Test
     fun filterDropsShadowedEvents() {
         val specs = mapOf(
-            a to SourceSpec(a, supersedes = setOf("b")),
+            a to SourceSpec(a, supersedes = setOf(b)),
             b to SourceSpec(b),
         )
         val sh = Shadowing(specs)

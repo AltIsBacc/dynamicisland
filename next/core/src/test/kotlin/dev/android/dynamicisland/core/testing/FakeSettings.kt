@@ -1,4 +1,4 @@
-package dev.android.dynamicisland.core.fakes
+package dev.android.dynamicisland.core.testing
 
 import dev.android.dynamicisland.core.Setting
 import dev.android.dynamicisland.core.SettingsStore
@@ -16,11 +16,11 @@ class FakeSettings : SettingsStore {
 
     override fun <T> set(setting: Setting<T>, value: T) {
         values[setting.key] = value
-        flows.getOrPut(setting.key) { MutableStateFlow<Any?>(setting.default) }.value = value
+        flows.getOrPut(setting.key) { MutableStateFlow<Any>(setting.default) }.value = value
     }
 
     override fun <T> observe(setting: Setting<T>): Flow<T> {
-        val flow = flows.getOrPut(setting.key) { MutableStateFlow<Any?>(get(setting)) }
+        val flow = flows.getOrPut(setting.key) { MutableStateFlow<Any>(get(setting)) }
         @Suppress("UNCHECKED_CAST")
         return flow as Flow<T>
     }

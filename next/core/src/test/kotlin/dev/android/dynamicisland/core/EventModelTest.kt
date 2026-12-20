@@ -1,6 +1,6 @@
 package dev.android.dynamicisland.core
 
-import dev.android.dynamicisland.core.fakes.FakeClock
+import dev.android.dynamicisland.core.testing.FakeClock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals

@@ -182,7 +182,7 @@ class Arbiter(
     }
 
     /** Brings the most recently minimized item back to the front. */
-    fun restore(now: Long = System.currentTimeMillis()): Boolean {
+    fun restore(now: Long): Boolean {
         if (bubble.isEmpty()) return false
         boostedAt[bubble.removeAt(bubble.size - 1)] = now
         pendingHint = Hint.FROM_LEFT

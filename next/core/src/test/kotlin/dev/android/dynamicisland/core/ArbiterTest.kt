@@ -32,7 +32,7 @@ class ArbiterTest {
         assertTrue(arb.minimize(e))
         assertFalse(arb.minimize(e))
         assertTrue(arb.hasMinimized())
-        assertTrue(arb.restore(now = 100))
+        assertTrue(arb.restore(100))
         assertFalse(arb.hasMinimized())
     }
 

@@ -1,4 +1,4 @@
-package dev.android.dynamicisland.host
+package dev.android.dynamicisland.host.hooks
 
 import android.util.Log
 

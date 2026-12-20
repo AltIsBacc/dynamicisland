@@ -1,4 +1,4 @@
-package dev.android.dynamicisland.host
+package dev.android.dynamicisland.host.reflection
 
 import com.highcapable.kavaref.extension.toClassOrNull
 

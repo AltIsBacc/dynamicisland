@@ -1,4 +1,5 @@
-package dev.android.dynamicisland.host
+package dev.android.dynamicisland.host.hooks
+import dev.android.dynamicisland.host.reflection.Refl
 
 /**
  * Captures the stock ongoing-activity controller and refreshes the island after every change to

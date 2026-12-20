@@ -1,4 +1,4 @@
-package dev.android.dynamicisland.host
+package dev.android.dynamicisland.host.hooks
 
 /**
  * A single hook. [applies] decides whether it runs for the current System UI build; [install] does

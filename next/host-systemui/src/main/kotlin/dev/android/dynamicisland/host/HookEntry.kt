@@ -6,6 +6,10 @@ import com.highcapable.yukihookapi.hook.xposed.YukiHookXposedModule
 @YukiHookXposed82Entry
 class HookEntry : YukiHookXposedModule {
     override fun onHook() {
-        // Skeleton: real hook groups land in later phases.
+        try {
+            Hooks.installAll()
+        } catch (t: Throwable) {
+            android.util.Log.e("DynamicIsland", "hook installation failed", t)
+        }
     }
 }

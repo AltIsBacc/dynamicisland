@@ -14,16 +14,29 @@ import kotlinx.coroutines.flow.map
 /**
  * Merges every source's flow into one list of events.
  * A source that throws emits nothing and is recorded; the others carry on.
+ * Sources listed in another active source's [SourceSpec.supersedes] are shadowed.
  */
 class Aggregator(
     private val sources: List<IslandSource>,
     private val env: SourceEnv,
     private val errors: ErrorCounter = ErrorCounter(),
+    private val shadowing: Shadowing = Shadowing(sources.associate { it.spec.id to it.spec }),
 ) {
     fun events(): Flow<List<IslandEvent>> {
         if (sources.isEmpty()) return flowOf(emptyList())
         val flows = sources.map { source -> wrap(source) }
-        return combine(flows) { parts -> parts.flatMap { it } }
+        return combine(flows) { parts ->
+            val active = linkedSetOf<SourceId>()
+            val tagged = sources.mapIndexed { i, source ->
+                val events = parts[i].map { it.copy(source = it.source ?: source.spec.id) }
+                if (events.isNotEmpty()) active += source.spec.id
+                source.spec.id to events
+            }
+            val shadowed = shadowing.shadowed(active)
+            tagged.flatMap { (id, events) ->
+                if (id in shadowed) emptyList() else events
+            }
+        }
     }
 
     private fun wrap(source: IslandSource): Flow<List<IslandEvent>> {

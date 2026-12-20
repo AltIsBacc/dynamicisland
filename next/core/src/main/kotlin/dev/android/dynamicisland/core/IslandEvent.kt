@@ -7,4 +7,6 @@ data class IslandEvent(
     val key: EventKey,
     val content: Content,
     val priority: Int = 0,
+    val source: SourceId? = null,
+    val transientPopup: Boolean = false,
 )

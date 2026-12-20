@@ -22,6 +22,8 @@ object CapsuleHidingHooks {
     @Volatile private var idCastChip = 0
     @Volatile private var idCallChip = 0
 
+    fun ids(): IntArray = intArrayOf(idCapsule, idCapsuleContainer, idChipsContainer, idCastChip, idCallChip)
+
     fun resolveIds(res: android.content.res.Resources) {
         idCapsule = res.getIdentifier("ongoing_activity_capsule", "id", SUI)
         idCapsuleContainer = res.getIdentifier("samsung_ongoing_activity_chip_container", "id", SUI)

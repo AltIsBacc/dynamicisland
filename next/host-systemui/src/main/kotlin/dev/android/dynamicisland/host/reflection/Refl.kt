@@ -33,6 +33,18 @@ object Refl {
 
     fun hookFailures(): Set<String> = UNATTACHED.toSortedSet()
 
+    fun hookAll(cls: Class<*>, methodName: String, hook: XC_MethodHook): Int {
+        var hooked = 0
+        for (m in cls.declaredMethods) {
+            if (m.name == methodName && !Modifier.isAbstract(m.modifiers)) {
+                try { XposedBridge.hookMethod(m, hook); hooked++ }
+                catch (t: Throwable) { Log.e(TAG, "hook failed: ${cls.name}#$methodName", t) }
+            }
+        }
+        if (hooked == 0) UNATTACHED.add("${cls.name}#$methodName")
+        return hooked
+    }
+
     private fun noteMiss(key: String, message: String) {
         if (LOGGED_MISSES.add(key)) Log.i(TAG, message)
     }
@@ -55,6 +67,13 @@ object Refl {
         byName[name] = ABSENT
         noteMiss("field:${cls.name}#$name", "field not found: ${cls.name}#$name")
         return null
+    }
+
+    fun set(obj: Any?, name: String, value: Any?) {
+        if (obj == null) return
+        try {
+            field(obj.javaClass, name)?.set(obj, value)
+        } catch (t: Throwable) { }
     }
 
     fun get(obj: Any?, name: String): Any? {
@@ -128,4 +147,44 @@ object Refl {
         }
         return count
     }
+
+    fun hookAllHierarchy(cl: ClassLoader, className: String, methodName: String, hook: XC_MethodHook): Int {
+        val cls = findClass(className, cl) ?: return 0
+        var hooked = 0
+        var level: Class<*>? = cls
+        while (level != null && level != Object::class.java) {
+            for (m in level.declaredMethods) {
+                if (m.name == methodName && !Modifier.isAbstract(m.modifiers)) {
+                    try {
+                        XposedBridge.hookMethod(m, hook)
+                        hooked++
+                    } catch (t: Throwable) {
+                        Log.e(TAG, "hook failed: ${level.name}#$methodName", t)
+                    }
+                }
+            }
+            level = level.superclass
+        }
+        if (hooked == 0) {
+            UNATTACHED.add("$className#$methodName")
+        }
+        return hooked
+    }
+
+    fun proxy(iface: Class<*>, handler: (self: Any, method: Method, args: Array<Any?>?) -> Any?): Any {
+        return java.lang.reflect.Proxy.newProxyInstance(iface.classLoader, arrayOf(iface)) { _, m, args ->
+            handler(Any(), m, args)
+        }
+    }
+
+    fun getStatic(cls: Class<*>, name: String): Any? {
+        return try {
+            val f = field(cls, name) ?: return null
+            f.get(null)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    fun fallbacksUsed(): Set<String> = emptySet()
 }

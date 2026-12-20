@@ -11,20 +11,21 @@ data class HookContext(
     val oneUiRaw: String,
     val isSamsung: Boolean,
     val hasBinderStyle: Boolean,
+    val classLoader: ClassLoader,
 ) {
     val oneUiMajor: Int
         get() = oneUiRaw.takeWhile { it.isDigit() }.toIntOrNull()?.div(10000) ?: 0
 
     companion object {
-        fun detect(): HookContext {
+        fun detect(cl: ClassLoader): HookContext {
             val oneUi = readOneUi()
-            val samsung = SystemUiAccess.findClass(
-                "com.android.systemui.statusbar.phone.ongoingactivity.OngoingActivityController"
-            ) != null
-            val binder = SystemUiAccess.findClass(
-                "com.android.systemui.statusbar.pipeline.shared.ui.binder.HomeStatusBarViewBinderImpl"
-            ) != null
-            return HookContext(Build.VERSION.SDK_INT, oneUi, samsung, binder)
+            val samsung = Refl.hasClass(
+                "com.android.systemui.statusbar.phone.ongoingactivity.OngoingActivityController", cl
+            )
+            val binder = Refl.hasClass(
+                "com.android.systemui.statusbar.pipeline.shared.ui.binder.HomeStatusBarViewBinderImpl", cl
+            )
+            return HookContext(Build.VERSION.SDK_INT, oneUi, samsung, binder, cl)
         }
 
         private fun readOneUi(): String {

@@ -15,8 +15,8 @@ object Hooks {
         registry.add(hook)
     }
 
-    fun installAll() {
-        val ctx = HookContext.detect()
+    fun installAll(cl: ClassLoader) {
+        val ctx = HookContext.detect(cl)
         Log.i(TAG, "installing hooks: sdk=${ctx.sdkInt} oneUi=${ctx.oneUiRaw} samsung=${ctx.isSamsung} binder=${ctx.hasBinderStyle}")
 
         if (registry.isEmpty()) {
@@ -41,26 +41,26 @@ object Hooks {
         register(Hook("log build") { ctx ->
             Log.i(TAG, "SystemUI build: sdk=${ctx.sdkInt} oneUi=${ctx.oneUiRaw} samsung=${ctx.isSamsung}")
         })
+
         register(Hook(
-            name = "binder capsule hiding",
+            name = "capsule hiding (binder style)",
             applies = { it.hasBinderStyle },
-        ) { _ ->
-            val cls = SystemUiAccess.findClass(
-                "com.android.systemui.statusbar.pipeline.shared.ui.binder.HomeStatusBarViewBinderImpl"
-            )
-            Log.i(TAG, "binder style present (class=${cls != null}); capsule hiding hook point ready")
+        ) { ctx ->
+            CapsuleHidingHooks.installBinderStyle(ctx.classLoader)
         })
+
         register(Hook(
-            name = "aosp stock chips",
-            applies = { !it.isSamsung },
-        ) { _ ->
-            Log.i(TAG, "AOSP SystemUI detected; stock chip hook point ready")
+            name = "capsule hiding (fragment style)",
+            applies = { !it.hasBinderStyle },
+        ) { ctx ->
+            CapsuleHidingHooks.installFragmentStyle(ctx.classLoader)
         })
+
         register(Hook(
-            name = "android 16 chips",
-            applies = { it.sdkInt == 36 || !it.hasBinderStyle },
-        ) { _ ->
-            Log.i(TAG, "android 16 chip hook point ready")
+            name = "data changes",
+            applies = { it.isSamsung },
+        ) { ctx ->
+            DataChangeHooks.install(ctx.classLoader)
         })
     }
 }

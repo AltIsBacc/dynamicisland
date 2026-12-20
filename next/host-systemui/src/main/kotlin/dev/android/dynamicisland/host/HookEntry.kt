@@ -7,7 +7,7 @@ import com.highcapable.yukihookapi.hook.xposed.YukiHookXposedModule
 class HookEntry : YukiHookXposedModule {
     override fun onHook() {
         try {
-            Hooks.installAll()
+            Hooks.installAll(HookEntry::class.java.classLoader!!)
         } catch (t: Throwable) {
             android.util.Log.e("DynamicIsland", "hook installation failed", t)
         }

@@ -118,11 +118,9 @@ class Arbiter(
         )
     }
 
+    /** Popup tiers cannot be overridden by boosts; within a tier, keep boosts, priority and recency. */
     private fun byBoostThenRank(a: IslandEvent, b: IslandEvent): Int {
-        if (a.priority != b.priority && a.transientPopup == b.transientPopup) {
-            // popup tiers: handled by separate split; here compare popupPriority via priority only
-        }
-        // popupPriority not on event; use transientPopup flag: popups sorted first already split out.
+        if (a.popupTier != b.popupTier) return b.popupTier.compareTo(a.popupTier)
         val boostA = boostedAt[a.key]
         val boostB = boostedAt[b.key]
         if (boostA != null || boostB != null) {
@@ -131,7 +129,7 @@ class Arbiter(
             if (boostA != boostB) return boostB.compareTo(boostA)
         }
         if (a.priority != b.priority) return b.priority.compareTo(a.priority)
-        return b.key.toString().compareTo(a.key.toString())
+        return b.postTime.compareTo(a.postTime)
     }
 
     private fun rotateToPinned(sorted: List<IslandEvent>): List<IslandEvent> {

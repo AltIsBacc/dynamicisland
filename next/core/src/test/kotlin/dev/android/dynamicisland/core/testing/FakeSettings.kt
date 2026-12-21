@@ -1,7 +1,7 @@
 package dev.android.dynamicisland.core.testing
 
-import dev.android.dynamicisland.core.Setting
-import dev.android.dynamicisland.core.SettingsStore
+import dev.android.dynamicisland.core.settings.Setting
+import dev.android.dynamicisland.core.settings.SettingsStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 

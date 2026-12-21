@@ -1,8 +1,8 @@
 package dev.android.dynamicisland.features.throwaway
 
-import dev.android.dynamicisland.core.SourceId
-import dev.android.dynamicisland.core.SourceSpec
-import dev.android.dynamicisland.features.Feature
+import dev.android.dynamicisland.core.event.SourceId
+import dev.android.dynamicisland.core.source.SourceSpec
+import dev.android.dynamicisland.features.api.Feature
 
 /** Marker for the throwaway feature used to prove the mirrored test layout. */
 object ThrowawayFeature : Feature {

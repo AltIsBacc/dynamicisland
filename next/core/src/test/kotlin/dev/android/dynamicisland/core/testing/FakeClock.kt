@@ -1,6 +1,6 @@
 package dev.android.dynamicisland.core.testing
 
-import dev.android.dynamicisland.core.Clock
+import dev.android.dynamicisland.core.time.Clock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 

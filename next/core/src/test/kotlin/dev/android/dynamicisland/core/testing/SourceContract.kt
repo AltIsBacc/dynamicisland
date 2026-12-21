@@ -2,9 +2,9 @@
 
 package dev.android.dynamicisland.core.testing
 
-import dev.android.dynamicisland.core.IslandEvent
-import dev.android.dynamicisland.core.IslandSource
-import dev.android.dynamicisland.core.SourceEnv
+import dev.android.dynamicisland.core.event.IslandEvent
+import dev.android.dynamicisland.core.source.IslandSource
+import dev.android.dynamicisland.core.source.SourceEnv
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

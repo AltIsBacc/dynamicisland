@@ -18,6 +18,9 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "DynamicIslandNext"
+
+includeBuild("build-logic")
+
 include(":core")
 include(":features")
 include(":render")

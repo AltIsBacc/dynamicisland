@@ -6,6 +6,7 @@ coroutines = "1.9.0"
 junit5 = "5.11.3"
 yukihook = "1.5.2"
 kavaref = "1.2.0"
+xposed-api = "82"
 
 [libraries]
 kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
@@ -24,6 +25,8 @@ yukihook-extension-kavaref = { module = "com.highcapable.yukihookapi:yukihook-ex
 kavaref-bom = { module = "com.highcapable.kavaref:kavaref-bom", version.ref = "kavaref" }
 kavaref-core = { module = "com.highcapable.kavaref:kavaref-core", version.ref = "kavaref" }
 kavaref-extension = { module = "com.highcapable.kavaref:kavaref-extension", version.ref = "kavaref" }
+
+xposed-api = { module = "de.robv.android.xposed:api", version.ref = "xposed-api" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

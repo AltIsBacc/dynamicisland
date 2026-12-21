@@ -18,6 +18,17 @@ class Shadowing(private val specs: Map<SourceId, SourceSpec>) {
         return result
     }
 
+    /** Returns superseded ids that no source in the table declares. Must be empty. */
+    fun unknownSupersedes(): Set<SourceId> {
+        val unknown = linkedSetOf<SourceId>()
+        for (spec in specs.values) {
+            for (sup in spec.supersedes) {
+                if (sup !in specs) unknown += sup
+            }
+        }
+        return unknown
+    }
+
     /** Filters a map of source -> events, dropping events from shadowed sources. */
     fun filter(eventsBySource: Map<SourceId, List<IslandEvent>>, active: Set<SourceId> = eventsBySource.keys): List<IslandEvent> {
         val shadowedSet = shadowed(active)

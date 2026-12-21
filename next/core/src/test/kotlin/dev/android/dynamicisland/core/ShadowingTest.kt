@@ -8,35 +8,40 @@ class ShadowingTest {
     private val a = SourceId("a")
     private val b = SourceId("b")
 
+    private fun table() = mapOf(
+        a to SourceSpec(a, supersedes = setOf(b)),
+        b to SourceSpec(b),
+    )
+
     @Test
     fun supersededSourceShadowed() {
-        val specs = mapOf(
-            a to SourceSpec(a, supersedes = setOf(b)),
-            b to SourceSpec(b),
-        )
-        val sh = Shadowing(specs)
+        val sh = Shadowing(table())
         assertEquals(setOf(b), sh.shadowed(setOf(a, b)))
     }
 
     @Test
     fun inactiveSupersederDoesNotShadow() {
-        val specs = mapOf(
-            a to SourceSpec(a, supersedes = setOf(b)),
-            b to SourceSpec(b),
-        )
-        val sh = Shadowing(specs)
+        val sh = Shadowing(table())
         assertEquals(emptySet(), sh.shadowed(setOf(b)))
     }
 
     @Test
     fun filterDropsShadowedEvents() {
-        val specs = mapOf(
-            a to SourceSpec(a, supersedes = setOf(b)),
-            b to SourceSpec(b),
-        )
-        val sh = Shadowing(specs)
+        val sh = Shadowing(table())
         val ev = IslandEvent(EventKey("k", "o"), object : Content {})
         val out = sh.filter(mapOf(a to listOf(ev), b to listOf(ev)), setOf(a, b))
         assertEquals(1, out.size)
+    }
+
+    @Test
+    fun knownSupersedesIdsAreAccepted() {
+        assertTrue(Shadowing(table()).unknownSupersedes().isEmpty())
+    }
+
+    @Test
+    fun unknownSupersedesIdIsReported() {
+        val missing = SourceId("missing")
+        val specs = mapOf(a to SourceSpec(a, supersedes = setOf(missing, b)), b to SourceSpec(b))
+        assertEquals(setOf(missing), Shadowing(specs).unknownSupersedes())
     }
 }

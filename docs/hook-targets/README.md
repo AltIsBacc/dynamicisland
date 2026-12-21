@@ -23,16 +23,16 @@ hooker for each group is written fresh against the group framework.
 | `wakefulness` | `WakefulnessHooks.java` | [wakefulness.md](wakefulness.md) | done |
 | `handleinputlayer` | `HandleInputLayer.java` | [handleinputlayer.md](handleinputlayer.md) | done |
 | `charginganimation` | `ChargingAnimation.java` | [charginganimation.md](charginganimation.md) | done |
-| `init` | `SystemUiHooks.java` (`hookInit`) | — | todo |
-| `statusbarview` | `SystemUiHooks.java` (`hookStatusBarView`) | — | todo |
-| `capsulehiding` | `SystemUiHooks.java` (`hookCapsuleHiding`, `hookCapsuleHidingOneUi7`) | — | todo |
-| `datachange` | `SystemUiHooks.java` (`hookDataChanges`) | — | todo |
-| `foregroundtask` | `SystemUiHooks.java` (`hookForegroundTaskChanges`) | — | todo |
-| `calls` | `SystemUiHooks.java` (`hookCalls`) | — | todo |
-| `cast` | `SystemUiHooks.java` (`hookCast`) | — | todo |
-| `flashlight` | `SystemUiHooks.java` (`hookFlashlight`) | — | todo |
-| `signals` | `SystemUiHooks.java` (`hookSignals`) | — | todo |
-| `android16chips` | `SystemUiHooks.java` (`hookAndroid16Chips`) | — | todo |
+| `init` | `SystemUiHooks.java` (`hookInit`) | [init.md](init.md) | done |
+| `statusbarview` | `SystemUiHooks.java` (`hookStatusBarView`) | [statusbarview.md](statusbarview.md) | done |
+| `capsulehiding` | `SystemUiHooks.java` (`hookCapsuleHiding`, `hookCapsuleHidingOneUi7`) | [capsulehiding.md](capsulehiding.md) | done |
+| `datachange` | `SystemUiHooks.java` (`hookDataChanges`) | [datachange.md](datachange.md) | done |
+| `foregroundtask` | `SystemUiHooks.java` (`hookForegroundTaskChanges`) | [foregroundtask.md](foregroundtask.md) | done |
+| `calls` | `SystemUiHooks.java` (`hookCalls`) | [calls.md](calls.md) | done |
+| `cast` | `SystemUiHooks.java` (`hookCast`) | [cast.md](cast.md) | done |
+| `flashlight` | `SystemUiHooks.java` (`hookFlashlight`) | [flashlight.md](flashlight.md) | done |
+| `signals` | `SystemUiHooks.java` (`hookSignals`) | [signals.md](signals.md) | done |
+| `android16chips` | `SystemUiHooks.java` (`hookAndroid16Chips`) | [android16chips.md](android16chips.md) | done |
 | `aospchips` | `AospChips.java` | — | todo |
 | `shadeperf` | `ShadePerf.java` | — | todo |
 | `shadelayoutcallbacks` | `ShadeLayoutCallbacks.java` | — | todo |

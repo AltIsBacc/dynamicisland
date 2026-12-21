@@ -77,6 +77,9 @@ jobs:
       - name: Feature/test mirror check
         run: python3 scripts/check_feature_test_mirror.py
 
+      - name: Java bridge line-count check
+        run: python3 scripts/check_java_bridge.py
+
       - name: Core and features unit tests
         run: cd next && ./gradlew --no-daemon :core:test :features:test
 

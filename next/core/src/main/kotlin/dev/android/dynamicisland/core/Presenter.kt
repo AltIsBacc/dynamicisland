@@ -27,7 +27,11 @@ class Presenter(
             combine(upstream, hiddenByForeground) { events, hidden ->
                 toPresentation(arbiter.arrange(events, hidden, clock.nowMillis()))
             },
-        ).onEach { stats.presentationsEmitted.incrementAndGet() }
+        ).onEach {
+            stats.presentationsEmitted.incrementAndGet()
+            // Each presentation that reaches the views asks for one redraw.
+            stats.invalidations.incrementAndGet()
+        }
     }
 
     private fun toPresentation(arrangement: Arrangement): Presentation = Presentation(

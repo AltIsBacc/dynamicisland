@@ -44,6 +44,8 @@ class AggregatorTest {
         val merged = agg.events().first { it.isNotEmpty() }
 
         assertEquals(listOf(event.copy(source = SourceId("live"))), merged)
+        assertEquals(1, agg.engineStats.eventsReceived.get())
+        assertEquals(0, agg.engineStats.errors.get())
     }
 
     @Test
@@ -68,6 +70,7 @@ class AggregatorTest {
         assertEquals(listOf(listOf(tagged), listOf(taggedLater)), received.await())
         assertEquals(1, agg.errorCounter.count(SourceId("broken")))
         assertEquals(1, agg.engineStats.errors.get())
+        assertEquals(2, agg.engineStats.eventsReceived.get())
     }
 
     @Test
@@ -81,6 +84,7 @@ class AggregatorTest {
         val out = agg.events().take(1).toList()
 
         assertTrue(out.all { it.isEmpty() })
+        assertEquals(0, agg.engineStats.eventsReceived.get())
     }
 
     @Test
@@ -93,5 +97,7 @@ class AggregatorTest {
 
         assertEquals(1, merged.size)
         assertEquals(SourceId("a"), merged.first().source)
+        assertEquals(1, agg.engineStats.eventsReceived.get())
+        assertEquals(0, agg.engineStats.errors.get())
     }
 }

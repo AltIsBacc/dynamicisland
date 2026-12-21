@@ -14,7 +14,28 @@ public final class MaterialPixels {
         private final java.util.TreeMap<Integer, java.util.ArrayDeque<float[]>> free = new java.util.TreeMap<>();
         private long heldBytes;
         private long freshBytes, reusedBytes;
+        private long workspaceBytesAllocated;
         private int filters;
+        private int[] from, to;
+        private int[] xm1, xp1, xm2, xp2;
+
+        private void ensureAxis(int size) {
+            if (from == null || from.length < size) {
+                from = new int[size];
+                to = new int[size];
+                workspaceBytesAllocated += 8L * size;
+            }
+        }
+
+        private void ensureTapOffsets(int width) {
+            if (xm1 == null || xm1.length < width) {
+                xm1 = new int[width];
+                xp1 = new int[width];
+                xm2 = new int[width];
+                xp2 = new int[width];
+                workspaceBytesAllocated += 16L * width;
+            }
+        }
 
         float[] take(int length) {
             java.util.Map.Entry<Integer, java.util.ArrayDeque<float[]>> fit = free.ceilingEntry(length);
@@ -44,10 +65,17 @@ public final class MaterialPixels {
         /** Bytes of arrays waiting for the next filter. */
         public long heldBytes() { return heldBytes; }
 
+        /** Cumulative bytes allocated for reusable integer lookup tables. */
+        public long workspaceBytesAllocated() { return workspaceBytesAllocated; }
+
         public int filters() { return filters; }
 
         /** Gives up everything held (the backdrop is no longer drawn). */
-        public void clear() { free.clear(); heldBytes = 0; }
+        public void clear() {
+            free.clear();
+            heldBytes = 0;
+            from = to = xm1 = xp1 = xm2 = xp2 = null;
+        }
     }
 
     private static float[] take(Scratch scratch, int length) {
@@ -112,7 +140,15 @@ public final class MaterialPixels {
         float scale = old / (float) size, support = Math.max(1, scale);
         int stride = (int)Math.ceil(support * 2) + 2;
         float[] weights = take(scratch, size * stride);
-        int[] from = new int[size], to = new int[size];
+        int[] from, to;
+        if (scratch == null) {
+            from = new int[size];
+            to = new int[size];
+        } else {
+            scratch.ensureAxis(size);
+            from = scratch.from;
+            to = scratch.to;
+        }
         for (int pos = 0; pos < size; pos++) {
             float centre = (pos + .5f) * scale;
             from[pos] = Math.max(0, (int)Math.floor(centre - support + .5f));
@@ -160,7 +196,19 @@ public final class MaterialPixels {
     private MaterialPixels taps(boolean up, Scratch scratch) {
         float[] out = take(scratch, width * height * 3);
         // the edge clamps of each column, worked out once instead of for every pixel of every row
-        int[] xm1 = new int[width], xp1 = new int[width], xm2 = new int[width], xp2 = new int[width];
+        int[] xm1, xp1, xm2, xp2;
+        if (scratch == null) {
+            xm1 = new int[width];
+            xp1 = new int[width];
+            xm2 = new int[width];
+            xp2 = new int[width];
+        } else {
+            scratch.ensureTapOffsets(width);
+            xm1 = scratch.xm1;
+            xp1 = scratch.xp1;
+            xm2 = scratch.xm2;
+            xp2 = scratch.xp2;
+        }
         for (int x = 0; x < width; x++) {
             xm1[x] = Math.max(0, x - 1) * 3;
             xp1[x] = Math.min(width - 1, x + 1) * 3;
@@ -264,7 +312,7 @@ public final class MaterialPixels {
         float total=0;
         for(int y=0;y<fh;y++) for(int x=0;x<fw;x++) {
             float sx=left+(x+.5f)*w/fw-.5f,sy=top+(y+.5f)*h/fh-.5f;
-            float lum=.2126f*linear(sample(sx,sy,0))+.7152f*linear(sample(sx,sy,1))+.0722f*linear(sample(sx,sy,2));
+            float lum=sampleLuma(sx,sy);
             luma[y*fw+x]=lum;total+=lum;
         }
         float average=total/size;
@@ -299,5 +347,26 @@ public final class MaterialPixels {
         java.util.Arrays.fill(a,0,w*h,0f);java.util.Arrays.fill(b,0,w*h,0f);
         for(int y=0;y<h;y++) for(int x=0;x<w;x++) for(int j=-r;j<=r;j++) a[y*w+x]+=source[y*w+Math.max(0,Math.min(w-1,x+j))]*k[j+r];
         for(int y=0;y<h;y++) for(int x=0;x<w;x++) for(int j=-r;j<=r;j++) b[y*w+x]+=a[Math.max(0,Math.min(h-1,y+j))*w+x]*k[j+r];
+    }
+
+    private float sampleLuma(float x, float y) {
+        int ix = (int)Math.floor(x), iy = (int)Math.floor(y);
+        float fx = x - ix, fy = y - iy;
+        float oneMinusX = 1 - fx, oneMinusY = 1 - fy;
+        int x0 = Math.max(0, Math.min(width - 1, ix));
+        int x1 = Math.max(0, Math.min(width - 1, ix + 1));
+        int y0 = Math.max(0, Math.min(height - 1, iy));
+        int y1 = Math.max(0, Math.min(height - 1, iy + 1));
+        int p00 = (y0 * width + x0) * 3;
+        int p10 = (y0 * width + x1) * 3;
+        int p01 = (y1 * width + x0) * 3;
+        int p11 = (y1 * width + x1) * 3;
+        float red = (rgb[p00] * oneMinusX + rgb[p10] * fx) * oneMinusY
+                + (rgb[p01] * oneMinusX + rgb[p11] * fx) * fy;
+        float green = (rgb[p00 + 1] * oneMinusX + rgb[p10 + 1] * fx) * oneMinusY
+                + (rgb[p01 + 1] * oneMinusX + rgb[p11 + 1] * fx) * fy;
+        float blue = (rgb[p00 + 2] * oneMinusX + rgb[p10 + 2] * fx) * oneMinusY
+                + (rgb[p01 + 2] * oneMinusX + rgb[p11 + 2] * fx) * fy;
+        return .2126f * linear(red) + .7152f * linear(green) + .0722f * linear(blue);
     }
 }

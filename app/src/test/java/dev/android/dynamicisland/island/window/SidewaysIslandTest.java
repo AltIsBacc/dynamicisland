@@ -61,6 +61,39 @@ public class SidewaysIslandTest {
         root.layout(0, 0, width, height);
     }
 
+    @Test public void rotationSurfaceCanStayHiddenAcrossShownUpdatesWithoutLosingLayout() {
+        IslandWindow window = window();
+        View root = root(window);
+
+        window.setShown(true);
+        window.setRotationSurfaceHidden(true);
+        assertEquals(View.INVISIBLE, root.getVisibility());
+
+        window.setShown(true);
+        assertEquals("frame callbacks must not reveal the stale surface", View.INVISIBLE, root.getVisibility());
+        layout(window, SCREEN_W, SCREEN_H);
+        assertEquals(SCREEN_W, root.getWidth());
+        assertEquals(SCREEN_H, root.getHeight());
+
+        window.setRotationSurfaceHidden(false);
+        assertEquals(View.VISIBLE, root.getVisibility());
+        window.setShown(false);
+        assertEquals(View.GONE, root.getVisibility());
+    }
+
+    @Test public void rotationSurfaceHideTemporarilyOverridesAndPreservesItsFade() {
+        SurfaceFader fader = new SurfaceFader();
+        fader.set(0.65f, 0.9f, 4f, 5f);
+
+        fader.setHidden(true);
+        assertEquals(0f, fader.effectiveAlpha(), 0f);
+        assertFalse(fader.isNeutral());
+
+        fader.setHidden(false);
+        assertEquals(0.65f, fader.effectiveAlpha(), 0f);
+        assertFalse(fader.isNeutral());
+    }
+
     @Test public void theWindowHugsTheEdgeWithTheCamera() {
         IslandWindow window = window();
         WindowManager.LayoutParams params = ReflectionHelpers.getField(window, "params");

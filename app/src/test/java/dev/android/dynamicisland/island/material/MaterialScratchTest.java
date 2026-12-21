@@ -52,6 +52,29 @@ public class MaterialScratchTest {
         assertArrayEquals("a result handed out earlier is not overwritten by later filters", kept, first.rgb, 0f);
     }
 
+    @Test public void integerLookupTablesAreReusedUntilTheScratchIsCleared() {
+        int w = 116, h = 160;
+        int[] pixels = picture(w, h, 11);
+        MaterialPixels.Scratch scratch = new MaterialPixels.Scratch();
+        MaterialPixels first = MaterialPixels.fromArgb(pixels, w, h, scratch);
+        first.blur(scratch).release(scratch);
+        first.release(scratch);
+        long allocated = scratch.workspaceBytesAllocated();
+        assertTrue("the filter creates reusable axis and tap lookup tables", allocated > 0);
+
+        MaterialPixels second = MaterialPixels.fromArgb(pixels, w, h, scratch);
+        second.blur(scratch).release(scratch);
+        second.release(scratch);
+        assertEquals("same-size captures reuse their integer tables", allocated, scratch.workspaceBytesAllocated());
+
+        scratch.clear();
+        MaterialPixels afterClear = MaterialPixels.fromArgb(pixels, w, h, scratch);
+        afterClear.blur(scratch).release(scratch);
+        afterClear.release(scratch);
+        assertTrue("clearing releases the tables and the next filter rebuilds them",
+                scratch.workspaceBytesAllocated() > allocated);
+    }
+
     @Test public void thePoolHoldsOnlyALimitedAmountAndCanBeEmptied() {
         MaterialPixels.Scratch scratch = new MaterialPixels.Scratch();
         java.util.List<MaterialPixels> outstanding = new java.util.ArrayList<>();

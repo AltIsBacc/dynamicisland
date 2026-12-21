@@ -179,6 +179,18 @@ final class PillPainter {
         }
     }
 
+    void prepareRotationBlur() {
+        float radius = m.dp(ContentBlur.RADIUS_DP);
+        prepareRotationBlur(scene.mainIn, radius);
+        prepareRotationBlur(scene.mainOut, radius);
+        prepareRotationBlur(scene.bubbleIn, radius);
+        prepareRotationBlur(scene.bubbleOut, radius);
+    }
+
+    private void prepareRotationBlur(Layer layer, float radius) {
+        if (layer != null) layer.contentBlur.prepare(radius, 4f);
+    }
+
     void drawCompactGlow(Canvas canvas,RectF bounds,float alpha) {
         if(!ModuleSettings.ambientGlow() || glowAlpha<.002f) return;
         int save=canvas.save();
@@ -273,15 +285,19 @@ final class PillPainter {
 
     private void drawLayer(Canvas canvas, Layer layer, RectF shape, long t, float extraAlpha) {
         // the content goes with the pill's body: a pill that is out of sight (the cards are folding back into it) shows nothing
-        float alpha = layer.alpha(t) * (layer.handoff != null ? 1 : clamp01(sp.pillBlob.value())) * extraAlpha;
+        float alpha = layer.alpha(t) * (layer.handoff != null ? 1 : clamp01(sp.pillBlob.value()))
+                * scene.rotationContentAlpha * extraAlpha;
         if (alpha <= IslandView.MIN_VISIBLE_ALPHA) {
             return;
         }
-        float scale = layer.scale(t);
+        float scale = layer.scale(t) * scene.rotationContentScale;
         int save = canvas.save();
         canvas.translate(layer.offset(t) * m.dp(LAYER_SLIDE_DP), 0.0f);
         canvas.scale(scale, scale, shape.centerX(), shape.centerY());
-        Canvas content = layer.contentBlur.begin(canvas, shape, layer.blurAmount(t), m.dp(ContentBlur.RADIUS_DP));
+        float blurRadius = m.dp(ContentBlur.RADIUS_DP);
+        layer.contentBlur.prepare(blurRadius, scene.rotationContentBlurPx);
+        float blur = Math.max(layer.blurAmount(t), scene.rotationContentBlurPx / blurRadius);
+        Canvas content = layer.contentBlur.begin(canvas, shape, blur, blurRadius);
         try {
             layer.content.draw(content, shape, alpha, layer.elapsedIn(t));
         } finally {
@@ -294,15 +310,22 @@ final class PillPainter {
         if (layer == null) {
             return;
         }
-        float alpha = layer.alpha(t) * extraAlpha;
+        float alpha = layer.alpha(t) * scene.rotationContentAlpha * extraAlpha;
         if (alpha > IslandView.MIN_VISIBLE_ALPHA) {
+            float scale = scene.rotationContentScale;
+            int save = canvas.save();
+            canvas.scale(scale, scale, bubble.centerX(), bubble.centerY());
             float merging = 1 - clamp01(sp.split.value());
-            float blur = Math.max(layer.blurAmount(t), merging);
-            Canvas content = layer.contentBlur.begin(canvas, bubble, blur, m.dp(ContentBlur.RADIUS_DP));
+            float blurRadius = m.dp(ContentBlur.RADIUS_DP);
+            layer.contentBlur.prepare(blurRadius, scene.rotationContentBlurPx);
+            float blur = Math.max(Math.max(layer.blurAmount(t), merging),
+                    scene.rotationContentBlurPx / blurRadius);
+            Canvas content = layer.contentBlur.begin(canvas, bubble, blur, blurRadius);
             try {
                 layer.content.draw(content, bubble, alpha, layer.elapsedIn(t));
             } finally {
                 layer.contentBlur.end(canvas, content);
+                canvas.restoreToCount(save);
             }
         }
     }

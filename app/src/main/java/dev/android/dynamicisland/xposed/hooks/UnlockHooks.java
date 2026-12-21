@@ -1,6 +1,6 @@
 package dev.android.dynamicisland.xposed.hooks;
 
-import dev.android.dynamicisland.island.source.UnlockSource;
+import dev.android.dynamicisland.island.source.system.UnlockSource;
 import dev.android.dynamicisland.xposed.Diagnostics;
 import dev.android.dynamicisland.xposed.Refl;
 import dev.android.dynamicisland.xposed.SafeHook;

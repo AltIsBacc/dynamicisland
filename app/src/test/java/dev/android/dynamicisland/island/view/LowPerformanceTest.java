@@ -49,6 +49,26 @@ public class LowPerformanceTest {
         low(false);assertTrue(view.shadeMediaAnimating(item));
     }
 
+    @Test public void aVisibleChronometerUsesSecondTicksInsteadOfKeepingTheFrameLoopAlive() {
+        IslandItem timer = new IslandItem("timer");
+        timer.kind = IslandItem.Kind.TIMER;
+        timer.trailing = IslandItem.Trailing.CHRONOMETER;
+        timer.chronoMillis = true;
+        timer.chronoBase = System.currentTimeMillis() - 60_000;
+        IslandView view = view(timer);
+        android.app.Activity activity = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        activity.setContentView(view);
+        assertTrue(view.peek(timer, 60_000));
+
+        settle(view);
+
+        SecondTicker ticker = ReflectionHelpers.getField(view,"ticker");
+        assertTrue("the clock still receives its low-frequency update", (boolean)ReflectionHelpers.getField(ticker,"posted"));
+        assertFalse("a steady clock should not keep requesting display frames", (boolean)ReflectionHelpers.getField(view,"frameScheduled"));
+        assertFalse(view.interactiveMotion());
+        activity.finish();
+    }
+
     @Test public void hidingTheActualViewStopsWorkAndShowingItRestartsNormalAudioDemand() {
         android.app.Activity activity=Robolectric.buildActivity(android.app.Activity.class).setup().get();
         IslandView view=view(music());activity.setContentView(view);settle(view);

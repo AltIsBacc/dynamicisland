@@ -23,8 +23,8 @@ public class ReplyInputConstraintsTest {
         action.remoteInputs=new RemoteInput[]{new RemoteInput.Builder("answer").setAllowFreeFormInput(false).setChoices(new CharSequence[]{"Yes","No"}).build()};
         var controller=ReflectionHelpers.callConstructor(IslandController.class,ReflectionHelpers.ClassParameter.from(Context.class,app),
                 ReflectionHelpers.ClassParameter.from(ClassLoader.class,getClass().getClassLoader()));
-        assertFalse((Boolean)ReflectionHelpers.callInstanceMethod(controller,"startReply",ReflectionHelpers.ClassParameter.from(IslandItem.class,new IslandItem("test")),
-                ReflectionHelpers.ClassParameter.from(IslandItem.Action.class,action)));
+        IslandReplyHandler replies=ReflectionHelpers.getField(controller,"replies");
+        assertFalse(replies.start(new IslandItem("test"),action));
         var launcher=new ItemLauncher(app,new Haptics(app),()->null);
         assertFalse(launcher.sendReply(action,"arbitrary text"));assertTrue(launcher.sendReply(action,"Yes"));
         action.remoteInputs=new RemoteInput[]{new RemoteInput.Builder("text").build()};assertTrue(launcher.sendReply(action,"ordinary reply"));

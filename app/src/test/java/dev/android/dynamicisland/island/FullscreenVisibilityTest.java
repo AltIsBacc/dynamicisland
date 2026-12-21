@@ -109,6 +109,7 @@ public class FullscreenVisibilityTest {
         placement.setBarState(1);
         assertTrue("still hidden on the lock screen", view.isSuppressedNow());
         placement.setBarState(0);
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(201));
 
         chooseLandscape(activity, 2); // show at the side camera
         ModuleSettings.configurePreview(prefs);
@@ -129,7 +130,12 @@ public class FullscreenVisibilityTest {
 
     /** Opens the landscape choice row on the behavior page and picks {@code selection}. */
     private static void chooseLandscape(SettingsActivity activity, int selection) {
-        View label = findText(activity.findViewById(android.R.id.content), activity.getString(R.string.show_in_landscape));
+        View content = activity.findViewById(android.R.id.content);
+        // A choice rebuilds the page its builder was opened with; the test opened Behavior directly, so rebuild it too.
+        if (findText(content, activity.getString(R.string.show_in_landscape)) == null) {
+            ReflectionHelpers.callInstanceMethod(activity, "behaviorPage");
+        }
+        View label = findText(content, activity.getString(R.string.show_in_landscape));
         assertNotNull(label);
         ((View) label.getParent().getParent()).performClick();
         android.app.AlertDialog dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();

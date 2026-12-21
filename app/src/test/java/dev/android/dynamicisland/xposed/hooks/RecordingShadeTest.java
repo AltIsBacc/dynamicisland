@@ -12,8 +12,8 @@ import android.os.Looper;
 import android.view.View;
 import android.widget.FrameLayout;
 import dev.android.dynamicisland.island.IslandController;
-import dev.android.dynamicisland.island.source.MediaRecordingTest;
-import dev.android.dynamicisland.island.source.MediaSource;
+import dev.android.dynamicisland.island.source.media.MediaRecordingTest;
+import dev.android.dynamicisland.island.source.media.MediaSource;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import java.util.Collections;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -59,7 +59,10 @@ public class RecordingShadeTest {
         IslandController island = ReflectionHelpers.callConstructor(IslandController.class,
                 ClassParameter.from(Context.class, app), ClassParameter.from(ClassLoader.class, getClass().getClassLoader()));
         ReflectionHelpers.setStaticField(IslandController.class, "instance", island);
-        media = ReflectionHelpers.getField(ReflectionHelpers.getField(island, "sources"), "media");
+        Object sources = ReflectionHelpers.getField(island, "sources");
+        Object registry = ReflectionHelpers.getField(sources, "registry");
+        media = ReflectionHelpers.callInstanceMethod(
+                registry, "get", ClassParameter.from(Class.class, MediaSource.class));
         media.setRecordingFilter((pkg, user) -> recording.get() && "com.sec.android.app.voicenote".equals(pkg) && user == 0);
         recorder = MediaRecordingTest.controller(app, "com.sec.android.app.voicenote", 0, "Recording");
         media.sync(Collections.singletonList(recorder));

@@ -25,6 +25,8 @@ import dev.android.dynamicisland.island.graphics.Easing;
 import dev.android.dynamicisland.island.graphics.GlyphIcon;
 import dev.android.dynamicisland.island.graphics.FramePacer;
 import dev.android.dynamicisland.island.model.IslandItem;
+import dev.android.dynamicisland.island.profiling.IslandProfiler;
+import dev.android.dynamicisland.island.profiling.Profiler;
 import dev.android.dynamicisland.island.view.card.Btn;
 import dev.android.dynamicisland.island.view.card.MediaBody;
 import dev.android.dynamicisland.island.view.card.SliderBody;
@@ -178,6 +180,27 @@ public final class IslandView extends View implements Choreographer.FrameCallbac
         pillSamplingStateChanged = listener;
     }
 
+    public float rotationTransitionPivotX() {
+        return metrics.cx;
+    }
+
+    public float rotationTransitionPivotY() {
+        return metrics.cy;
+    }
+
+    public void setRotationContentTransition(float alpha, float scale, float blurPx) {
+        scene.rotationContentAlpha = alpha;
+        scene.rotationContentScale = scale;
+        scene.rotationContentBlurPx = blurPx;
+        invalidate();
+    }
+
+    public void prepareRotationContentBlur() {
+        if (isHardwareAccelerated() && !ModuleSettings.lowPerformance()) {
+            pillPainter.prepareRotationBlur();
+        }
+    }
+
     private void notifyPillSamplingVisibility() {
         if (pillSamplingStateChanged != null) pillSamplingStateChanged.run();
     }
@@ -271,7 +294,7 @@ public final class IslandView extends View implements Choreographer.FrameCallbac
                 || scene.contentHandoff != null && !scene.contentHandoff.finished(t)) return true;
         for (int i = 0, n = scene.cards.size(); i < n; i++) {
             Card c = scene.cards.get(i);
-            if (c.leaving || t < c.startAt || c.iMode && !c.cx.isAtRest() || !c.cy.isAtRest() || !c.w.isAtRest() || !c.h.isAtRest() || !c.dx.isAtRest()) return true;
+            if (c.leaving || t < c.startAt || !c.cx.isAtRest() || !c.cy.isAtRest() || !c.w.isAtRest() || !c.h.isAtRest() || !c.dx.isAtRest()) return true;
         }
         return false;
     }
@@ -517,8 +540,11 @@ public final class IslandView extends View implements Choreographer.FrameCallbac
             boolean turningUpright = scene.pillTransform == null;
             scene.pillTransform = new android.graphics.Matrix(toTurned);
             scene.pillTransform.invert(scene.pillInverse);
-            // iMotion's card was already growing on the turned island: it goes on from where it is on the screen
-            if (turningUpright && scene.iMode != null) scene.iMode.moveCardsInto(scene.pillTransform);
+            // the card was already growing on the turned island: it goes on from where it is on the screen
+            if (turningUpright) {
+                if (scene.iMode != null) scene.iMode.moveCardsInto(scene.pillTransform);
+                else director.moveCardsInto(scene.pillTransform);
+            }
         }
         invalidate();
         scheduleFrame();
@@ -1105,7 +1131,7 @@ public final class IslandView extends View implements Choreographer.FrameCallbac
             List<IslandItem> shown=scene.iMode.visibleItems();
             for(int i=0,n=shown.size();i<n;i++) {
                 IslandItem item=shown.get(i);
-                need |= runningStopwatch(item) || iconPlaying(item);
+                need |= iconPlaying(item);
             }
         }
         need |= pillPainter.stepGlow(dt, host.audio());
@@ -1117,20 +1143,20 @@ public final class IslandView extends View implements Choreographer.FrameCallbac
             need=scene.iMode==null ? compactMotion : need | compactMotion;
         }
         if (main != null) {
-            need |= runningStopwatch(main.content.item) || (main.content.item.isMedia && mediaFx.animating(main.content.item))
+            need |= (main.content.item.isMedia && mediaFx.animating(main.content.item))
                     || iconPlaying(main.content.item);
         }
         need |= clock.rolling();
         if (bubble != null) {
             IslandItem it = bubble.content.item;
-            need |= it.pulsingDot || runningStopwatch(it) || (it.isMedia && mediaFx.animating(it)) || iconPlaying(it);
+            need |= it.pulsingDot || (it.isMedia && mediaFx.animating(it)) || iconPlaying(it);
         }
         if (sliderSettleKey != null) {
             need |= now() - sliderSettleStart < SliderBody.SETTLE_MS;
         }
         for (int i = 0, n = scene.cards.size(); i < n; i++) {
             Card c = scene.cards.get(i);
-            need |= c.item.pulsingDot || c.item.progressIndeterminate || runningStopwatch(c.item) || iconPlaying(c.item)
+            need |= c.item.pulsingDot || c.item.progressIndeterminate || iconPlaying(c.item)
                     || c.body.animating(now())
                     || c.material.animating(now()) || (scene.mode == Mode.EXPANDED && c.item.isMedia && !ModuleSettings.stillMusicEffects());
         }
@@ -1157,10 +1183,6 @@ public final class IslandView extends View implements Choreographer.FrameCallbac
                 || (item.mediaOutputIcon instanceof GlyphIcon && ((GlyphIcon) item.mediaOutputIcon).animating())
                 || (item.trailing == IslandItem.Trailing.ICON && item.trailingIcon instanceof GlyphIcon
                         && ((GlyphIcon) item.trailingIcon).animating());
-    }
-
-    private static boolean runningStopwatch(IslandItem item) {
-        return item.chronoMillis && item.trailing == IslandItem.Trailing.CHRONOMETER;
     }
 
     public void onSecondTick() {
@@ -1247,10 +1269,16 @@ public final class IslandView extends View implements Choreographer.FrameCallbac
 
     @Override
     protected void onDraw(Canvas canvas) {
+        Profiler f = IslandProfiler.frame();
+        f.startTick();
+        f.push("draw");
         try {
             paint(canvas);
         } catch (Throwable t) {
             XLog.once("IslandView.onDraw", t);
+        } finally {
+            f.pop();
+            f.endTick();
         }
     }
 

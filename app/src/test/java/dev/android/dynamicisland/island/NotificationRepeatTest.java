@@ -8,7 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.service.notification.StatusBarNotification;
 import dev.android.dynamicisland.island.feedback.AudioLevels;
-import dev.android.dynamicisland.island.source.PeekSource;
+import dev.android.dynamicisland.island.source.notifications.PeekSource;
 import dev.android.dynamicisland.island.view.IslandHost;
 import dev.android.dynamicisland.island.window.IslandWindow;
 import dev.android.dynamicisland.settings.ModuleSettings;

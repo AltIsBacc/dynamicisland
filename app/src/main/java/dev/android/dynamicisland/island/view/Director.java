@@ -743,6 +743,7 @@ final class Director {
             }
             if (c == null || c.leaving) {
                 c = new Card(it, body);
+                c.cx.snapTo(m.cx);
                 if (created == 0 && pill.width() > m.pillH) {
                     // the first card is the pill itself pouring out, so the shapes morph instead of popping
                     c.cy.snapTo(m.cy);
@@ -766,6 +767,7 @@ final class Director {
                 }
                 c.body = body;
             }
+            c.cx.animateTo(m.cx);
             c.targetW = w;
             c.targetH = body.h;
             c.targetCy = (body.h / 2.0f) + y;
@@ -831,6 +833,27 @@ final class Director {
         }
     }
 
+    /**
+     * Cards opened on the turned island at a side camera move upright with the window: each keeps the place it has on
+     * the screen (its rectangle through {@code toUpright}) and goes on growing from the pill at the camera.
+     */
+    void moveCardsInto(android.graphics.Matrix toUpright) {
+        RectF r = new RectF();
+        for (Card c : scene.cards) {
+            if (c.leaving) continue;
+            float w = c.w.value(), h = c.h.value();
+            r.set(c.cx.value() - w / 2, c.cy.value() - h / 2, c.cx.value() + w / 2, c.cy.value() + h / 2);
+            toUpright.mapRect(r);
+            c.cx.snapTo(r.centerX()); c.cy.snapTo(r.centerY()); c.w.snapTo(r.width()); c.h.snapTo(r.height());
+            if (c.launched) {
+                c.cx.animateTo(m.cx, Motion.CARD_WIDEN);
+                c.cy.animateTo(c.targetCy, Motion.CARD_DROP);
+                c.w.animateTo(c.targetW, Motion.CARD_WIDEN);
+                c.h.animateTo(c.targetH, Motion.CARD_GROW);
+            }
+        }
+    }
+
     private int expandedWindowHeight() {
         float bottom = m.stackTop();
         for (Card c : scene.cards) {
@@ -859,7 +882,7 @@ final class Director {
                 launch(c);
             }
             // non-short-circuit on purpose: every spring must be stepped
-            boolean moving = !c.launched | c.cy.step(dt) | c.w.step(dt) | c.h.step(dt) | c.dx.step(dt);
+            boolean moving = !c.launched | c.cx.step(dt) | c.cy.step(dt) | c.w.step(dt) | c.h.step(dt) | c.dx.step(dt);
             if (moving) {
                 c.blurOnAt = t;
             }
@@ -949,10 +972,12 @@ final class Director {
         if (c.leaving) {
             // lower cards travel further, so they are pulled in a little faster
             float speedUp = 1.0f / (1.0f - Math.min(0.3f, c.order * 0.1f));
+            c.cx.animateTo(m.cx, Motion.CARD_RETURN.faster(speedUp));
             c.cy.animateTo(c.targetCy, Motion.CARD_RETURN.faster(speedUp));
             c.w.animateTo(c.targetW, Motion.CARD_FOLD.faster(speedUp));
             c.h.animateTo(c.targetH, Motion.CARD_FOLD.faster(speedUp));
         } else {
+            c.cx.animateTo(m.cx, Motion.CARD_DROP);
             c.cy.animateTo(c.targetCy, Motion.CARD_DROP);
             c.w.animateTo(c.targetW, Motion.CARD_WIDEN);
             c.h.animateTo(c.targetH, Motion.CARD_GROW);

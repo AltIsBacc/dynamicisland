@@ -3,9 +3,9 @@ package dev.android.dynamicisland.island;
 import android.app.Notification;
 import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
-import dev.android.dynamicisland.island.detect.OtpDetector;
+import dev.android.dynamicisland.island.source.notifications.OtpDetector;
 import dev.android.dynamicisland.island.model.IslandItem;
-import dev.android.dynamicisland.island.source.PeekSource;
+import dev.android.dynamicisland.island.source.notifications.PeekSource;
 import dev.android.dynamicisland.island.view.IslandView;
 import dev.android.dynamicisland.settings.ModuleSettings;
 import dev.android.dynamicisland.xposed.XLog;
@@ -89,18 +89,21 @@ final class HeadsUpTakeover {
     }
 
     void setSnapshot(List<StatusBarNotification> notifications) {
-        snapshot = new java.util.ArrayList<>(notifications);
-        Set<String> live = new HashSet<>();
-        for (StatusBarNotification sbn : notifications) if (sbn != null) live.add(sbn.getKey());
-        shown.keySet().retainAll(live);
-        peeked.keySet().retainAll(live);
+        setSnapshot(NotificationSnapshot.capture(notifications, ignored -> true));
     }
 
-    Object owner(String key) { return owns(key) ? sources.peeks.showing() : null; }
+    /** Shares the controller-owned immutable snapshot instead of copying and re-indexing it. */
+    void setSnapshot(NotificationSnapshot notifications) {
+        snapshot = notifications.all;
+        shown.keySet().retainAll(notifications.liveKeys);
+        peeked.keySet().retainAll(notifications.liveKeys);
+    }
+
+    Object owner(String key) { return owns(key) ? sources.source(PeekSource.class).showing() : null; }
 
     boolean owns(String key) {
         if (ModuleSettings.systemPopupStyle()) return false;
-        IslandItem item = sources.peeks.showing();
+        IslandItem item = sources.source(PeekSource.class).showing();
         if (item == null || !item.key.equals("peek:" + key) || !placement.view().isShowingCard(item)) return false;
         if (item.otpCode == null && !ModuleSettings.appAllowed(item.packageName)) return false;
         if (item.otpCode != null ? !ModuleSettings.otpCard() : !(ModuleSettings.headsUpIsland() || ModuleSettings.allNotifications())) return false;
@@ -130,7 +133,7 @@ final class HeadsUpTakeover {
             observed.removeIf(previous -> previous.getKey().equals(sbn.getKey()));
             observed.add(sbn);
             snapshot = observed;
-            IslandItem code = sources.peeks.buildOtp(sbn);
+            IslandItem code = sources.source(PeekSource.class).buildOtp(sbn);
             if (code == null && !ModuleSettings.appAllowed(sbn.getPackageName())) {
                 reject("banner of " + sbn.getPackageName() + ": the app is kept out of the island");
                 return false; // the user keeps this app out of the island: its banner stays stock
@@ -148,7 +151,7 @@ final class HeadsUpTakeover {
             if (code != null) {
                 if (isRepeat(code.otpCode)) {
                     // the same code again (re-posted, or mirrored by another app): one card is enough
-                    IslandItem showing = sources.peeks.showing();
+                    IslandItem showing = sources.source(PeekSource.class).showing();
                     return showing != null && code.otpCode.equals(showing.otpCode);
                 }
                 boolean shown = show(sbn, code);
@@ -159,7 +162,7 @@ final class HeadsUpTakeover {
                 reject("banner of " + sbn.getPackageName() + ": " + (view.isExpanded() ? "a card is open" : "the notification settings are off"));
                 return false;
             }
-            IslandItem message = sources.peeks.buildMessage(sbn);
+            IslandItem message = sources.source(PeekSource.class).buildMessage(sbn);
             boolean taken = message != null && show(sbn, message);
             note("banner of " + sbn.getPackageName() + (taken ? " taken by the island" : " left to the stock banner: no card could be built or opened"));
             return taken;
@@ -183,7 +186,7 @@ final class HeadsUpTakeover {
         try {
             if (sbn == null || !placement.ready()) return false;
             if (isOnIslandNow(sbn) || recentlyShown(sbn)) return true;
-            boolean code = sources.peeks.buildOtp(sbn) != null;
+            boolean code = sources.source(PeekSource.class).buildOtp(sbn) != null;
             if (!code && !ModuleSettings.appAllowed(sbn.getPackageName())) return false;
             if (placement.view().isSuppressedNow() || !PeekSource.eligible(sbn)
                     || (!ModuleSettings.experimentalRecovery()
@@ -192,7 +195,7 @@ final class HeadsUpTakeover {
             if (!(ModuleSettings.headsUpIsland() || ModuleSettings.allNotifications())) return false;
             // the island takes a banner the system makes; All notifications also shows the quieter ones by itself
             if (!ModuleSettings.allNotifications() && !systemMakesBanner(importance)) return false;
-            return sources.peeks.buildMessage(sbn) != null;
+            return sources.source(PeekSource.class).buildMessage(sbn) != null;
         } catch (Throwable t) {
             XLog.once("IslandController.claims", t);
             return false;
@@ -254,7 +257,7 @@ final class HeadsUpTakeover {
             reject("all notifications: the island is unavailable");
             return;
         }
-        IslandItem item = sources.peeks.build(newest);
+        IslandItem item = sources.source(PeekSource.class).build(newest);
         if (item != null) {
             if (show(newest, item)) {
                 note("card for " + newest.getPackageName() + " from the notification list (stock banner asked to leave: "
@@ -305,7 +308,7 @@ final class HeadsUpTakeover {
             } else if (placement.view().isSuppressedNow()) {
                 log("not shown: island hidden (lock screen, full screen or landscape)");
             } else {
-                IslandItem item = sources.peeks.buildOtp(sbn);
+                IslandItem item = sources.source(PeekSource.class).buildOtp(sbn);
                 if (item != null) {
                     log(show(sbn, item) ? "shown from the notification list" : "not shown: the island could not open");
                 }
@@ -393,10 +396,10 @@ final class HeadsUpTakeover {
     private boolean show(StatusBarNotification sbn, IslandItem item) {
         if (!placement.view().canPeek()) return false;
         long millis = item.peekMillis > 0 ? item.peekMillis : DEFAULT_PEEK_MS;
-        sources.peeks.show(item, millis);
+        sources.source(PeekSource.class).show(item, millis);
         refreshNow.run();
         if (!placement.view().peek(item, millis)) {
-            sources.peeks.dismiss(item);
+            sources.source(PeekSource.class).dismiss(item);
             refreshNow.run();
             return false;
         }
@@ -418,7 +421,7 @@ final class HeadsUpTakeover {
             lastOtpCode = item.otpCode;
             lastOtpAt = SystemClock.uptimeMillis();
             if (ModuleSettings.otpAutoCopy()) {
-                sources.peeks.copy(item.otpCode);
+                sources.source(PeekSource.class).copy(item.otpCode);
             }
         }
         return true;

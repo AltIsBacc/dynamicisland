@@ -47,6 +47,22 @@ final class ContentBlur {
         return effects[step];
     }
 
+    void prepare(float radius, float maxBlurPx) {
+        if (failed || ModuleSettings.lowPerformance()
+                || !enabled(ModuleSettings.transitionBlurMode(), BlurGovernor.INSTANCE, android.os.SystemClock.uptimeMillis())) {
+            return;
+        }
+        int maxStep = Math.min(STEPS, step(maxBlurPx / radius));
+        try {
+            for (int level = 1; level <= maxStep; level++) {
+                effect(level, radius);
+            }
+        } catch (RuntimeException | LinkageError error) {
+            failed = true;
+            XLog.once("content blur unavailable", error);
+        }
+    }
+
     /** Record just the foreground at its existing coordinates; the caller's clip still bounds the result. */
     Canvas begin(Canvas target, RectF bounds, float amount, float radius) {
         int level = ModuleSettings.lowPerformance() || !enabled(ModuleSettings.transitionBlurMode(), BlurGovernor.INSTANCE, android.os.SystemClock.uptimeMillis()) ? 0 : step(amount);

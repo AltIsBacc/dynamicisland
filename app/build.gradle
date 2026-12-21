@@ -63,7 +63,7 @@ android {
 // Hidden framework API signatures only; never add these sources to an Android source set.
 // Keep android.jar on the ordinary classpath: javac 17 rejects -bootclasspath with target 17.
 def compileCompositionSamplingStubs = tasks.register('compileCompositionSamplingStubs', JavaCompile) {
-    source rootProject.file('tools/framework-stubs/android/view/CompositionSamplingListener.java')
+    source rootProject.file('next/tools/framework-stubs/android/view/CompositionSamplingListener.java')
     classpath = files(providers.provider { android.bootClasspath })
     sourceCompatibility = android.compileOptions.sourceCompatibility.toString()
     targetCompatibility = android.compileOptions.targetCompatibility.toString()
@@ -80,9 +80,9 @@ def compositionSamplingStubsJar = tasks.register('compositionSamplingStubsJar', 
 dependencies {
     compileOnly files(compositionSamplingStubsJar.flatMap { it.archiveFile })
             .builtBy(compositionSamplingStubsJar)
-    compileOnly files('libs/xposed-api-82.jar')
+    compileOnly rootProject.files('next/libs/xposed-api-82.jar')
 
-    testImplementation files('libs/xposed-api-82.jar')
+    testImplementation rootProject.files('next/libs/xposed-api-82.jar')
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.16'
 }

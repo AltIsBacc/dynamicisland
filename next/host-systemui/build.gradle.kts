@@ -1,3 +1,5 @@
+import com.android.build.api.variant.AndroidComponentsExtension
+
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.ksp)
@@ -16,6 +18,9 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 kotlin {
@@ -24,10 +29,10 @@ kotlin {
     }
 }
 
+val sdkComponents = (extensions.getByName("androidComponents") as AndroidComponentsExtension<*, *, *>).sdkComponents
 val compileCompositionSamplingStubs = tasks.register<JavaCompile>("compileCompositionSamplingStubs") {
-    source(file("../../tools/framework-stubs/android/view/CompositionSamplingListener.java"))
-    val sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: error("Set ANDROID_HOME or ANDROID_SDK_ROOT")
-    classpath = files("$sdk/platforms/android-37/android.jar")
+    source(file("../tools/framework-stubs/android/view/CompositionSamplingListener.java"))
+    classpath = files(sdkComponents.bootClasspath)
     sourceCompatibility = android.compileOptions.sourceCompatibility.toString()
     targetCompatibility = android.compileOptions.targetCompatibility.toString()
     destinationDirectory.set(layout.buildDirectory.dir("generated/stubs/composition-sampling/classes"))
@@ -83,9 +88,12 @@ dependencies {
     implementation(libs.kavaref.core)
     implementation(libs.kavaref.extension)
 
-    compileOnly(files("../../app/libs/xposed-api-82.jar"))
+    compileOnly(files("../libs/xposed-api-82.jar"))
+    compileOnly(files(compositionSamplingStubsJar.flatMap { it.archiveFile }).builtBy(compositionSamplingStubsJar))
 
+    testImplementation(files("../libs/xposed-api-82.jar"))
     testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 apply(from = rootProject.file("gradle/localization.gradle"))

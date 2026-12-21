@@ -57,7 +57,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  next-core:
+  next-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,10 +72,16 @@ jobs:
       - name: Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Feature/test mirror check
         run: python3 scripts/check_feature_test_mirror.py
 
-      - name: Core unit tests
+      - name: Core and features unit tests
         run: cd next && ./gradlew --no-daemon :core:test :features:test
+
+      - name: Host tests and app build
+        run: cd next && ./gradlew --no-daemon :host-systemui:testDebugUnitTest :app:assembleDebug
+
+      - name: Verify rewrite APK
+        run: python3 scripts/check_next_apk.py next/app/build/outputs/apk/debug/app-debug.apk

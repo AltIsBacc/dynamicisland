@@ -33,16 +33,16 @@ hooker for each group is written fresh against the group framework.
 | `flashlight` | `SystemUiHooks.java` (`hookFlashlight`) | [flashlight.md](flashlight.md) | done |
 | `signals` | `SystemUiHooks.java` (`hookSignals`) | [signals.md](signals.md) | done |
 | `android16chips` | `SystemUiHooks.java` (`hookAndroid16Chips`) | [android16chips.md](android16chips.md) | done |
-| `aospchips` | `AospChips.java` | — | todo |
-| `shadeperf` | `ShadePerf.java` | — | todo |
-| `shadelayoutcallbacks` | `ShadeLayoutCallbacks.java` | — | todo |
-| `shadelivecards` | `ShadeLiveCards.java` | — | todo |
-| `hideduplicated` | `HideDuplicated.java` | — | todo |
-| `shadecardtheme` | `ShadeCardTheme.java` | — | todo |
-| `shademediaplayer` | `ShadeMediaPlayer.java` | — | todo |
-| `headsup` | `HeadsUpHooks.java` | — | todo |
-| `stockpopupstyle` | `StockPopupStyle.java` | — | todo |
-| `briefpopupbridge` | `BriefPopupBridge.java` (edgelighting process) | — | todo |
+| `aospchips` | `AospChips.java` | [aospchips.md](aospchips.md) | done |
+| `shadeperf` | `ShadePerf.java` | [shadeperf.md](shadeperf.md) | done |
+| `shadelayoutcallbacks` | `ShadeLayoutCallbacks.java` | [shadelayoutcallbacks.md](shadelayoutcallbacks.md) | done |
+| `shadelivecards` | `ShadeLiveCards.java`, `CardRowState.java`, `LiveCardView.java`, `RemoteCardContent.java`, `ActionButtonHitTest.java`, `ContentMeasureHooks.java`, `DarkRemote.java` | [shadelivecards.md](shadelivecards.md) | done |
+| `hideduplicated` | `HideDuplicated.java` | [hideduplicated.md](hideduplicated.md) | done |
+| `shadecardtheme` | `ShadeCardTheme.java`, `ShadeMaterialAppearance.java` | [shadecardtheme.md](shadecardtheme.md) | done |
+| `shademediaplayer` | `ShadeMediaPlayer.java`, `MediaPlayerBinding.java`, `MediaMeasure.java`, `MediaRowBackground.java`, `HeldCard.java`, `RecordingRows.java`, `ContentMeasureHooks.java`, `ShadeMaterialAppearance.java` | [shademediaplayer.md](shademediaplayer.md) | done |
+| `headsup` | `HeadsUpHooks.java` | [headsup.md](headsup.md) | done |
+| `stockpopupstyle` | `StockPopupStyle.java`, `ShadeMaterialAppearance.java` | [stockpopupstyle.md](stockpopupstyle.md) | done |
+| `briefpopupbridge` | `BriefPopupBridge.java` (edgelighting process) | [briefpopupbridge.md](briefpopupbridge.md) | done |
 
 ## Per-version rule
 
